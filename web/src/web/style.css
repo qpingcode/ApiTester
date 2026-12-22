@@ -1188,6 +1188,11 @@ select:focus-visible,
     width: 100%;
 }
 
+.variable-input > input:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
 .url-bar > .variable-input {
     display: flex;
 }

@@ -50,6 +50,12 @@ function changed(pair: Pair) {
   emit('changed');
 }
 
+// A query param without "=" is sent as its name alone, so a value would be silently dropped.
+function toggleNoEquals(pair: Pair) {
+  if (pair.noEquals) pair.value = '';
+  changed(pair);
+}
+
 async function pick(pair: Pair) {
   const file = await rpc<{
     path: string;
@@ -105,6 +111,7 @@ function remove(index: number) {
             v-else
             v-model="pair.value"
             :aria-label="t.Value()"
+            :disabled="query && pair.noEquals"
             :suggestions="headers ? headerValueSuggestions(pair.name) : undefined"
             @input="changed(pair)"
         />
@@ -112,7 +119,7 @@ function remove(index: number) {
         ><input
             type="checkbox"
             v-model="pair.noEquals"
-            @change="changed(pair)"
+            @change="toggleNoEquals(pair)"
         />{{ t.NoEquals() }}</label
         >
         <IconButton
