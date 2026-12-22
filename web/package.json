@@ -1,0 +1,22 @@
+{
+  "name": "api-tester-web",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "check": "vue-tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@prettier/plugin-xml": "^3.4.2",
+    "prettier": "^3.6.2",
+    "vue": "^3.5.0"
+  },
+  "devDependencies": {
+    "@vue/compiler-sfc": "^3.5.0",
+    "esbuild": "^0.25.8",
+    "typescript": "^5.9.3",
+    "vue-tsc": "^3.0.0"
+  }
+}
