@@ -40,16 +40,19 @@ onBeforeUnmount(() => header?.removeEventListener('mousedown', onHeaderMouseDown
   <div v-if="ipc" class="window-controls">
     <button type="button" class="window-control" :aria-label="labels.minimize" :title="labels.minimize"
             @click="send('minimize')">
-      <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 5h10"/></svg>
+      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 6h7"/></svg>
     </button>
     <button type="button" class="window-control" :aria-label="maximized ? labels.restore : labels.maximize"
             :title="maximized ? labels.restore : labels.maximize" @click="send('toggle-maximize')">
-      <svg v-if="maximized" viewBox="0 0 10 10" aria-hidden="true"><path d="M2.5 2.5V.5h7v7h-2M.5 2.5h7v7h-7z"/></svg>
-      <svg v-else viewBox="0 0 10 10" aria-hidden="true"><path d="M.5.5h9v9h-9z"/></svg>
+      <svg v-if="maximized" viewBox="0 0 12 12" aria-hidden="true">
+        <rect x="2" y="4" width="6" height="6" rx="1.5"/>
+        <path d="M4.5 2h4A1.5 1.5 0 0 1 10 3.5v4"/>
+      </svg>
+      <svg v-else viewBox="0 0 12 12" aria-hidden="true"><rect x="2.5" y="2.5" width="7" height="7" rx="1.5"/></svg>
     </button>
     <button type="button" class="window-control window-close" :aria-label="labels.close" :title="labels.close"
             @click="send('close')">
-      <svg viewBox="0 0 10 10" aria-hidden="true"><path d="M0 0l10 10M10 0 0 10"/></svg>
+      <svg viewBox="0 0 12 12" aria-hidden="true"><path d="M3 3l6 6M9 3 3 9"/></svg>
     </button>
   </div>
 </template>
