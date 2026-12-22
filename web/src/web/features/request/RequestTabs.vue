@@ -32,7 +32,7 @@ const DocumentTabDragButton = 0;
 
 const {
   t, tabs, documentTabIds, RunnerTabId, active, batch, runnerOpen, runnerActive, dirty,
-  closeTab, activateRequest, showRunner, closeRunner, createRequest, duplicateRequest,
+  closeTab, activateRequest, activateRunner, closeRunner, createRequest, duplicateRequest,
   closeOtherTabs, closeAllTabs, revealInSidebar, workspace, reorderDocumentTab,
 } = useWorkspaceContext();
 const tabBar = ref<HTMLDivElement>();
@@ -152,7 +152,7 @@ function navigateMenu(event: KeyboardEvent) {
 }
 
 async function selectHidden(document: Document) {
-  document.kind === DocumentKind.Runner ? showRunner() : activateRequest(document.id);
+  document.kind === DocumentKind.Runner ? activateRunner() : activateRequest(document.id);
   menuOpen.value = false;
   await nextTick();
   tabBar.value?.querySelector<HTMLButtonElement>('.document-tab.selected > button')?.focus();
@@ -345,7 +345,7 @@ onBeforeUnmount(() => {
           <IconButton icon="close" :label="t.Close()" @click="closeTab(document.item)"/>
         </template>
         <template v-else>
-          <button :title="t.Results()" @click="showRunner">
+          <button :title="t.Results()" @click="activateRunner">
             <Icon name="play"/>
             <span class="tab-name">{{ t.Results() }}</span>
             <span v-if="batch" class="runner-tab-progress">{{ batch.results.length }}/{{ batch.total }}</span>

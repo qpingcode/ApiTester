@@ -372,6 +372,11 @@ export function useWorkspace() {
         runnerStage.value = RunnerStage.Results;
     }
 
+    /** Returns to the open runner tab, keeping its stage (configuration or results). */
+    function activateRunner() {
+        if (runnerOpen.value) runnerActive.value = true;
+    }
+
     function closeRunner() {
         runnerOpen.value = false;
         runnerActive.value = false;
@@ -808,6 +813,7 @@ export function useWorkspace() {
         renameRequest,
         activateRequest,
         showRunner,
+        activateRunner,
         closeRunner,
         saveTab,
         closeTab,
