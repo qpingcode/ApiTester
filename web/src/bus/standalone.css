@@ -185,3 +185,10 @@ textarea,
     background: #e81123;
     color: #fff;
 }
+
+/* The environment selector now sits at the window's left edge (Import/Export/History moved into
+   the "···" menu), so its dropdown opens to the right instead of off-screen to the left. */
+.environment-options {
+    left: 0;
+    right: auto;
+}
