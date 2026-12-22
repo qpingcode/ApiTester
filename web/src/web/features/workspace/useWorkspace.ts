@@ -69,6 +69,7 @@ export function useWorkspace() {
     const revealRequestId = ref('');
     const collectionId = ref('');
     const search = ref('');
+    const sidebarSearchVisible = ref(false);
     const tab = computed(() =>
         tabs.value.find((item) => item.request.id === active.value),
     );
@@ -193,6 +194,7 @@ export function useWorkspace() {
         responseBodyFormats.value = saved.responseBodyFormats;
         responseBodyPreviews.value = saved.responseBodyPreviews;
         responseBodyFormatting.value = saved.responseBodyFormatting;
+        sidebarSearchVisible.value = saved.sidebarSearchVisible;
     }
 
     let pendingViewStateSave = Promise.resolve();
@@ -207,7 +209,7 @@ export function useWorkspace() {
     }
 
     watch(
-        [documentTabIds, active, expandedCollectionIds, requestPanels, responsePanels, responseBodyFormats, responseBodyPreviews, responseBodyFormatting],
+        [documentTabIds, active, expandedCollectionIds, requestPanels, responsePanels, responseBodyFormats, responseBodyPreviews, responseBodyFormatting, sidebarSearchVisible],
         () => {
             if (!workspaceReady.value) return;
             const requestIds = new Set(workspace.value.collections.flatMap(owner =>
@@ -232,6 +234,7 @@ export function useWorkspace() {
                 responseBodyFormats: filterRecord(responseBodyFormats.value),
                 responseBodyPreviews: filterRecord(responseBodyPreviews.value),
                 responseBodyFormatting: filterRecord(responseBodyFormatting.value),
+                sidebarSearchVisible: sidebarSearchVisible.value,
             }).catch(error => console.error('Could not persist API Tester view state.', error));
         },
         {deep: true, flush: 'sync'},
@@ -760,6 +763,7 @@ export function useWorkspace() {
         revealRequestId,
         collectionId,
         search,
+        sidebarSearchVisible,
         tab,
         collection,
         environment,

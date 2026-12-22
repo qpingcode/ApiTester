@@ -22,6 +22,7 @@ export interface WorkspaceViewState {
     responseBodyFormats: Record<string, ResponseBodyFormat>;
     responseBodyPreviews: Record<string, boolean>;
     responseBodyFormatting: Record<string, boolean>;
+    sidebarSearchVisible: boolean;
 }
 
 export function emptyWorkspaceViewState(): WorkspaceViewState {
@@ -36,6 +37,7 @@ export function emptyWorkspaceViewState(): WorkspaceViewState {
         responseBodyFormats: {},
         responseBodyPreviews: {},
         responseBodyFormatting: {},
+        sidebarSearchVisible: false,
     };
 }
 
@@ -106,6 +108,7 @@ export function parseWorkspaceViewState(source: unknown): WorkspaceViewState {
             responseBodyFormats: responseBodyFormats(value),
             responseBodyPreviews: booleanRecord(value.responseBodyPreviews),
             responseBodyFormatting: booleanRecord(value.responseBodyFormatting),
+            sidebarSearchVisible: value.sidebarSearchVisible === true,
         };
     } catch {
         return emptyWorkspaceViewState();

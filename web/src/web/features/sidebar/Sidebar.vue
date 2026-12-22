@@ -54,6 +54,7 @@ const {
   active,
   collectionId,
   search,
+  sidebarSearchVisible,
   addCollection,
   createRequest,
   renameCollection,
@@ -70,6 +71,18 @@ const {
 } = useWorkspaceContext();
 const expanded = expandedCollectionIds;
 const renamingRequestId = ref('');
+const searchInput = ref<HTMLInputElement | null>(null);
+
+// Hiding the box also clears the filter, so the tree is never filtered by text the user cannot see.
+async function toggleSearch() {
+  sidebarSearchVisible.value = !sidebarSearchVisible.value;
+  if (!sidebarSearchVisible.value) {
+    search.value = '';
+    return;
+  }
+  await nextTick();
+  searchInput.value?.focus();
+}
 
 async function startRequestRename(request: ApiRequest) {
   renamingRequestId.value = request.id;
@@ -288,6 +301,13 @@ onBeforeUnmount(endRequestDrag);
       <h2>{{ t.Collections() }}</h2>
       <div class="icon-actions">
         <IconButton
+            icon="search"
+            :label="t.Search()"
+            :class="{active: sidebarSearchVisible}"
+            :aria-pressed="sidebarSearchVisible"
+            @click="toggleSearch"
+        />
+        <IconButton
             icon="folder-plus"
             :label="t.NewCollection()"
             @click="addCollection()"
@@ -299,9 +319,10 @@ onBeforeUnmount(endRequestDrag);
         />
       </div>
     </div>
-    <div class="search-box">
+    <div v-if="sidebarSearchVisible" class="search-box">
       <Icon name="search"/>
       <input
+          ref="searchInput"
           v-model="search"
           :aria-label="t.Search()"
           :placeholder="t.Search()"

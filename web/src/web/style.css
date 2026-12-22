@@ -154,6 +154,11 @@ p {
     color: var(--mt-text, #e4e7ec);
 }
 
+.icon-button.active,
+.icon-button.active:hover:not(:disabled) {
+    color: var(--interactive-text);
+}
+
 .request-heading .save-button {
     color: var(--mt-text, #fff);
 }
