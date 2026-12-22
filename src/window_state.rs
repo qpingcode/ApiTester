@@ -1,28 +1,27 @@
 //! Remembers the window's size, position and maximized state between launches (`window.json`).
-//! Sizes and positions are logical pixels, so they survive a change of display scaling.
+//!
+//! On Windows this is the window *placement*: the restored (normal) rectangle plus whether the
+//! window was maximized. Reading it on exit gives the right normal size even while maximized,
+//! and `SetWindowPlacement` keeps a restored window on a connected monitor.
 
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
-use tao::dpi::{LogicalPosition, LogicalSize};
-use tao::event_loop::EventLoopWindowTarget;
-use tao::window::{Window, WindowBuilder};
+use tao::window::Window;
 
 const FILE: &str = "window.json";
-/// How much of the title bar must lie on a monitor for a saved position to be reused.
-const VISIBLE_MARGIN: f64 = 48.0;
 
-#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq)]
+/// The normal (not maximized) window rectangle in physical pixels, Windows workspace coordinates.
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Bounds {
-    pub x: f64,
-    pub y: f64,
-    pub width: f64,
-    pub height: f64,
+    pub left: i32,
+    pub top: i32,
+    pub right: i32,
+    pub bottom: i32,
 }
 
-#[derive(Clone, Copy, Debug, Default, Serialize, Deserialize, PartialEq)]
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct WindowState {
-    /// The last size and position while neither maximized nor minimized.
-    pub bounds: Option<Bounds>,
+    pub bounds: Bounds,
     pub maximized: bool,
 }
 
@@ -30,8 +29,10 @@ pub fn path(data_dir: &Path) -> PathBuf {
     data_dir.join(FILE)
 }
 
-pub fn load(file: &Path) -> WindowState {
-    std::fs::read(file).ok().and_then(|bytes| serde_json::from_slice(&bytes).ok()).unwrap_or_default()
+pub fn load(file: &Path) -> Option<WindowState> {
+    let state: WindowState = serde_json::from_slice(&std::fs::read(file).ok()?).ok()?;
+    let b = state.bounds;
+    (b.right > b.left && b.bottom > b.top).then_some(state)
 }
 
 pub fn save(file: &Path, state: &WindowState) {
@@ -40,36 +41,65 @@ pub fn save(file: &Path, state: &WindowState) {
     }
 }
 
-/// Applies the saved size, and the saved position when it is still on a connected monitor.
-pub fn apply<T>(builder: WindowBuilder, state: &WindowState, target: &EventLoopWindowTarget<T>, minimum: (f64, f64)) -> WindowBuilder {
-    let Some(bounds) = state.bounds else { return builder.with_maximized(state.maximized) };
-    let size = LogicalSize::new(bounds.width.max(minimum.0), bounds.height.max(minimum.1));
-    let mut builder = builder.with_inner_size(size).with_maximized(state.maximized);
-    if on_screen(&bounds, target) {
-        builder = builder.with_position(LogicalPosition::new(bounds.x, bounds.y));
-    }
-    builder
+/// Restores a saved placement; the window should still be hidden, so it shows up in place.
+#[cfg(windows)]
+pub fn restore(window: &Window, state: &WindowState) {
+    use tao::platform::windows::WindowExtWindows;
+    use windows_sys::Win32::Foundation::{POINT, RECT};
+    use windows_sys::Win32::UI::WindowsAndMessaging::{SW_SHOWMAXIMIZED, SW_SHOWNORMAL, SetWindowPlacement, WINDOWPLACEMENT};
+    let b = state.bounds;
+    let placement = WINDOWPLACEMENT {
+        length: size_of::<WINDOWPLACEMENT>() as u32,
+        flags: 0,
+        showCmd: (if state.maximized { SW_SHOWMAXIMIZED } else { SW_SHOWNORMAL }) as u32,
+        ptMinPosition: POINT { x: -1, y: -1 },
+        ptMaxPosition: POINT { x: -1, y: -1 },
+        rcNormalPosition: RECT { left: b.left, top: b.top, right: b.right, bottom: b.bottom },
+    };
+    // SAFETY: the handle belongs to a live window and `placement` is a fully initialized struct.
+    unsafe { SetWindowPlacement(window.hwnd() as _, &placement) };
 }
 
-fn on_screen<T>(bounds: &Bounds, target: &EventLoopWindowTarget<T>) -> bool {
-    target.available_monitors().any(|monitor| {
-        let scale = monitor.scale_factor();
-        let origin = monitor.position().to_logical::<f64>(scale);
-        let size = monitor.size().to_logical::<f64>(scale);
-        let (left, top) = (bounds.x + VISIBLE_MARGIN, bounds.y + VISIBLE_MARGIN / 2.0);
-        left >= origin.x && left <= origin.x + size.width && top >= origin.y && top <= origin.y + size.height
-    })
-}
-
-/// The window's current bounds, or `None` while maximized or minimized (those are not restorable sizes).
-pub fn current_bounds(window: &Window) -> Option<Bounds> {
-    if window.is_maximized() || window.is_minimized() {
+/// The current placement: the normal rectangle even while maximized or minimized.
+#[cfg(windows)]
+pub fn capture(window: &Window) -> Option<WindowState> {
+    use tao::platform::windows::WindowExtWindows;
+    use windows_sys::Win32::UI::WindowsAndMessaging::{GetWindowPlacement, SW_SHOWMAXIMIZED, WINDOWPLACEMENT};
+    // SAFETY: WINDOWPLACEMENT is plain data, so all-zero is a valid value to fill in.
+    let mut placement: WINDOWPLACEMENT = unsafe { std::mem::zeroed() };
+    placement.length = size_of::<WINDOWPLACEMENT>() as u32;
+    // SAFETY: the handle belongs to a live window and `placement.length` is set as required.
+    if unsafe { GetWindowPlacement(window.hwnd() as _, &mut placement) } == 0 {
         return None;
     }
-    let scale = window.scale_factor();
-    let position = window.outer_position().ok()?.to_logical::<f64>(scale);
-    let size = window.inner_size().to_logical::<f64>(scale);
-    (size.width > 0.0 && size.height > 0.0).then_some(Bounds { x: position.x, y: position.y, width: size.width, height: size.height })
+    let r = placement.rcNormalPosition;
+    // A window closed while minimized comes back normal, unless it had been maximized before.
+    let maximized = placement.showCmd == SW_SHOWMAXIMIZED as u32 || window.is_maximized();
+    Some(WindowState { bounds: Bounds { left: r.left, top: r.top, right: r.right, bottom: r.bottom }, maximized })
+}
+
+#[cfg(not(windows))]
+pub fn restore(window: &Window, state: &WindowState) {
+    use tao::dpi::{PhysicalPosition, PhysicalSize};
+    let b = state.bounds;
+    window.set_outer_position(PhysicalPosition::new(b.left, b.top));
+    window.set_inner_size(PhysicalSize::new((b.right - b.left) as u32, (b.bottom - b.top) as u32));
+    window.set_maximized(state.maximized);
+}
+
+#[cfg(not(windows))]
+pub fn capture(window: &Window) -> Option<WindowState> {
+    let position = window.outer_position().ok()?;
+    let size = window.outer_size();
+    Some(WindowState {
+        bounds: Bounds {
+            left: position.x,
+            top: position.y,
+            right: position.x + size.width as i32,
+            bottom: position.y + size.height as i32,
+        },
+        maximized: window.is_maximized(),
+    })
 }
 
 #[cfg(test)]
@@ -77,16 +107,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn round_trips_and_tolerates_missing_or_bad_files() {
+    fn round_trips_and_rejects_missing_bad_or_empty_files() {
         let directory = std::env::temp_dir().join(format!("api-tester-window-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&directory).unwrap();
         let file = path(&directory);
-        assert_eq!(load(&file), WindowState::default());
-        let state = WindowState { bounds: Some(Bounds { x: 10.0, y: 20.0, width: 900.0, height: 600.0 }), maximized: true };
+        assert_eq!(load(&file), None);
+        let state = WindowState { bounds: Bounds { left: 10, top: 20, right: 910, bottom: 620 }, maximized: true };
         save(&file, &state);
-        assert_eq!(load(&file), state);
+        assert_eq!(load(&file), Some(state));
         std::fs::write(&file, "not json").unwrap();
-        assert_eq!(load(&file), WindowState::default());
+        assert_eq!(load(&file), None);
+        save(&file, &WindowState { bounds: Bounds { left: 0, top: 0, right: 0, bottom: 0 }, maximized: false });
+        assert_eq!(load(&file), None);
         std::fs::remove_dir_all(&directory).unwrap();
     }
 }

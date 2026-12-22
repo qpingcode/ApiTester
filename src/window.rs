@@ -8,7 +8,7 @@ use tao::event_loop::{ControlFlow, EventLoopBuilder};
 use tao::window::{Window, WindowBuilder};
 use wry::{WebContext, WebView, WebViewBuilder};
 
-use crate::window_state::{self, WindowState};
+use crate::window_state;
 
 const TITLE: &str = "API Tester";
 const WIDTH: f64 = 1280.0;
@@ -45,8 +45,9 @@ impl Command {
 pub fn run(url: &str, data_dir: &Path) -> anyhow::Result<()> {
     let event_loop = EventLoopBuilder::<Command>::with_user_event().build();
     let state_file = window_state::path(data_dir);
-    let mut state = window_state::load(&state_file);
-    let builder = WindowBuilder::new();
+    let saved = window_state::load(&state_file);
+    // With a saved placement, stay hidden until it is applied so the window does not jump.
+    let builder = WindowBuilder::new().with_visible(saved.is_none());
     #[cfg(windows)]
     let builder = with_windows_frame(builder);
     let builder = builder
@@ -54,7 +55,11 @@ pub fn run(url: &str, data_dir: &Path) -> anyhow::Result<()> {
         .with_decorations(false)
         .with_inner_size(LogicalSize::new(WIDTH, HEIGHT))
         .with_min_inner_size(LogicalSize::new(MINIMUM_WIDTH, MINIMUM_HEIGHT));
-    let window = window_state::apply(builder, &state, &event_loop, (MINIMUM_WIDTH, MINIMUM_HEIGHT)).build(&event_loop)?;
+    let window = builder.build(&event_loop)?;
+    if let Some(state) = &saved {
+        window_state::restore(&window, state);
+        window.set_visible(true);
+    }
     // Keep WebView2's profile beside the app data instead of next to the executable.
     let mut context = WebContext::new(Some(data_dir.join("webview")));
     let proxy = event_loop.create_proxy();
@@ -71,34 +76,19 @@ pub fn run(url: &str, data_dir: &Path) -> anyhow::Result<()> {
         let exit = match event {
             Event::UserEvent(command) => handle(command, &window, &webview),
             Event::WindowEvent { event: WindowEvent::Resized(_), .. } => {
-                track(&mut state, &window);
                 report_state(&window, &webview);
-                false
-            }
-            Event::WindowEvent { event: WindowEvent::Moved(_), .. } => {
-                track(&mut state, &window);
                 false
             }
             Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => true,
             _ => false,
         };
         if exit {
-            track(&mut state, &window);
-            window_state::save(&state_file, &state);
+            if let Some(state) = window_state::capture(&window) {
+                window_state::save(&state_file, &state);
+            }
             *control_flow = ControlFlow::Exit;
         }
     })
-}
-
-/// Records the maximized flag and, while the window has a normal size, its bounds.
-fn track(state: &mut WindowState, window: &Window) {
-    if window.is_minimized() {
-        return;
-    }
-    state.maximized = window.is_maximized();
-    if let Some(bounds) = window_state::current_bounds(window) {
-        state.bounds = Some(bounds);
-    }
 }
 
 /// Applies a command; returns true when the app should exit.
