@@ -15,6 +15,7 @@ mod server;
 mod storage;
 mod urls;
 mod window;
+mod window_state;
 
 use anyhow::{Context, bail};
 use std::path::PathBuf;

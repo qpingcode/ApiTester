@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {ref} from 'vue';
+import {ref, watch} from 'vue';
 import {useText} from '../../localization/locale.js';
 
 const DefaultRequestPercent = 50;
@@ -9,15 +9,40 @@ const KeyboardResizeStep = 5;
 const PercentScale = 100;
 const SeparatorHeight = 5;
 const root = ref<HTMLElement | null>(null);
-const requestPercent = ref(DefaultRequestPercent);
 const dragging = ref(false);
 const t = useText();
-const props = defineProps<{responseMaximized?: boolean}>();
+// The saved split comes in through v-model:percent and is reported back when a resize ends.
+const props = defineProps<{responseMaximized?: boolean; percent?: number}>();
+const emit = defineEmits<{'update:percent': [value: number]}>();
+const requestPercent = ref(clamp(props.percent ?? DefaultRequestPercent));
 let startY = 0;
 let startPercent = DefaultRequestPercent;
 
+function clamp(value: number) {
+  return Math.min(MaximumRequestPercent, Math.max(MinimumRequestPercent, value));
+}
+
+watch(() => props.percent, value => {
+  if (value !== undefined && !dragging.value) requestPercent.value = clamp(value);
+});
+
 function setPercent(value: number) {
-  requestPercent.value = Math.min(MaximumRequestPercent, Math.max(MinimumRequestPercent, value));
+  requestPercent.value = clamp(value);
+}
+
+function commit() {
+  if (requestPercent.value !== props.percent) emit('update:percent', requestPercent.value);
+}
+
+function end() {
+  if (!dragging.value) return;
+  dragging.value = false;
+  commit();
+}
+
+function reset() {
+  requestPercent.value = DefaultRequestPercent;
+  commit();
 }
 
 function begin(event: PointerEvent) {
@@ -42,6 +67,7 @@ function keyboard(event: KeyboardEvent) {
   setPercent(event.key === 'Home' ? MinimumRequestPercent
       : event.key === 'End' ? MaximumRequestPercent
           : requestPercent.value + (event.key === 'ArrowUp' ? -KeyboardResizeStep : KeyboardResizeStep));
+  commit();
 }
 </script>
 <template>
@@ -57,9 +83,9 @@ function keyboard(event: KeyboardEvent) {
          :aria-label="t.ResizeRequestResponse()" :title="t.ResizeRequestResponse()"
          :aria-valuemin="MinimumRequestPercent" :aria-valuemax="MaximumRequestPercent"
          :aria-valuenow="requestPercent" tabindex="0"
-         @pointerdown="begin" @pointermove="resize" @pointerup="dragging = false"
-         @pointercancel="dragging = false" @lostpointercapture="dragging = false"
-         @keydown="keyboard" @dblclick="requestPercent = DefaultRequestPercent"></div>
+         @pointerdown="begin" @pointermove="resize" @pointerup="end"
+         @pointercancel="end" @lostpointercapture="end"
+         @keydown="keyboard" @dblclick="reset"></div>
     <div class="workspace-scroll">
       <slot/>
     </div>

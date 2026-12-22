@@ -19,7 +19,7 @@ import WindowControls from '../bus/WindowControls.vue';
 
 const controller = useWorkspace();
 provide(WorkspaceKey, controller);
-const {t, workspaceReady, workspaceLoadFailed, loadWorkspace, tab, runnerActive, notificationText} = controller;
+const {t, workspaceReady, workspaceLoadFailed, loadWorkspace, tab, runnerActive, notificationText, sidebarWidth, requestPercent} = controller;
 const responseMaximized = ref(false);
 </script>
 <template>
@@ -40,7 +40,7 @@ const responseMaximized = ref(false);
         <WindowControls/>
       </div>
     </header>
-    <SplitPane
+    <SplitPane v-model:width="sidebarWidth"
     >
       <template #sidebar>
         <Sidebar/>
@@ -48,7 +48,7 @@ const responseMaximized = ref(false);
       <section class="workspace">
         <RequestTabs/>
         <RunResults v-if="runnerActive"/>
-        <RequestResponseSplit v-else :response-maximized="responseMaximized">
+        <RequestResponseSplit v-else v-model:percent="requestPercent" :response-maximized="responseMaximized">
           <template #request>
             <RequestEditor v-if="tab"/>
             <div v-else class="empty-state">

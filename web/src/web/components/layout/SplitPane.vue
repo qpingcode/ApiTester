@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {ref, onMounted, onBeforeUnmount} from 'vue';
+import {ref, onMounted, onBeforeUnmount, watch} from 'vue';
 import {useText} from '../../localization/locale.js';
 
 const SidebarDefaultWidth = 300;
@@ -8,7 +8,11 @@ const SidebarMaximumWidth = 560;
 const WorkspaceMinimumWidth = 420;
 const KeyboardResizeStep = 20;
 const SeparatorWidth = 5;
-const width = ref(SidebarDefaultWidth);
+// The saved width comes in through v-model; it is reported back only when a resize ends, so a
+// drag does not save the view state on every pointer move.
+const props = defineProps<{width?: number}>();
+const emit = defineEmits<{'update:width': [value: number]}>();
+const width = ref(props.width ?? SidebarDefaultWidth);
 const root = ref<HTMLElement | null>(null);
 const dragging = ref(false);
 const maximum = ref(SidebarMaximumWidth);
@@ -16,6 +20,20 @@ const t = useText();
 let startX = 0;
 let startWidth = SidebarDefaultWidth;
 let observer: ResizeObserver | undefined;
+
+watch(() => props.width, value => {
+  if (value !== undefined && !dragging.value) width.value = clamp(value);
+});
+
+function commit() {
+  if (width.value !== props.width) emit('update:width', width.value);
+}
+
+function end() {
+  if (!dragging.value) return;
+  dragging.value = false;
+  commit();
+}
 
 function clamp(value: number) {
   return Math.min(maximum.value, Math.max(SidebarMinimumWidth, value));
@@ -47,6 +65,12 @@ function keyboard(event: KeyboardEvent) {
                   ? -KeyboardResizeStep
                   : KeyboardResizeStep),
   );
+  commit();
+}
+
+function reset() {
+  width.value = clamp(SidebarDefaultWidth);
+  commit();
 }
 
 onMounted(() => {
@@ -84,11 +108,11 @@ onBeforeUnmount(() => observer?.disconnect());
         tabindex="0"
         @pointerdown="begin"
         @pointermove="resize"
-        @pointerup="dragging = false"
-        @pointercancel="dragging = false"
-        @lostpointercapture="dragging = false"
+        @pointerup="end"
+        @pointercancel="end"
+        @lostpointercapture="end"
         @keydown="keyboard"
-        @dblclick="width = clamp(SidebarDefaultWidth)"
+        @dblclick="reset"
     ></div>
     <slot/>
   </div>

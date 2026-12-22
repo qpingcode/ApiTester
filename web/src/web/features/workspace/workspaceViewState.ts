@@ -7,6 +7,8 @@ import {emptyWorkspace, type ApiRequest} from '../../../shared/model.js';
 import {validateWorkspace} from '../../../shared/workspaceValidation.js';
 
 export const WorkspaceViewStateVersion = 1;
+export const DefaultSidebarWidth = 300;
+export const DefaultRequestPercent = 50;
 const DetachedRequestValidationCollectionIdPrefix = 'api-tester:view-state-owner';
 const LegacyFormattedResponseBodyView = 'formatted';
 const LegacyTreeResponseBodyView = 'tree';
@@ -23,6 +25,8 @@ export interface WorkspaceViewState {
     responseBodyPreviews: Record<string, boolean>;
     responseBodyFormatting: Record<string, boolean>;
     sidebarSearchVisible: boolean;
+    sidebarWidth: number;
+    requestPercent: number;
 }
 
 export function emptyWorkspaceViewState(): WorkspaceViewState {
@@ -38,6 +42,8 @@ export function emptyWorkspaceViewState(): WorkspaceViewState {
         responseBodyPreviews: {},
         responseBodyFormatting: {},
         sidebarSearchVisible: false,
+        sidebarWidth: DefaultSidebarWidth,
+        requestPercent: DefaultRequestPercent,
     };
 }
 
@@ -70,6 +76,11 @@ function enumRecord<T extends string>(value: unknown, allowed: readonly T[]): Re
         (entry): entry is [string, T] => typeof entry[1] === 'string' && allowed.includes(entry[1] as T),
     );
     return Object.fromEntries(entries);
+}
+
+// Sizes are clamped by the layout components, so only reject values that are not numbers.
+function finiteNumber(value: unknown, fallback: number): number {
+    return typeof value === 'number' && Number.isFinite(value) ? value : fallback;
 }
 
 function booleanRecord(value: unknown): Record<string, boolean> {
@@ -109,6 +120,8 @@ export function parseWorkspaceViewState(source: unknown): WorkspaceViewState {
             responseBodyPreviews: booleanRecord(value.responseBodyPreviews),
             responseBodyFormatting: booleanRecord(value.responseBodyFormatting),
             sidebarSearchVisible: value.sidebarSearchVisible === true,
+            sidebarWidth: finiteNumber(value.sidebarWidth, DefaultSidebarWidth),
+            requestPercent: finiteNumber(value.requestPercent, DefaultRequestPercent),
         };
     } catch {
         return emptyWorkspaceViewState();

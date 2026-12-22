@@ -11,6 +11,8 @@ import {useRuns} from '../runs/useRuns.js';
 import {createWorkspaceMutator} from './workspacePersistence.js';
 import {
     parseWorkspaceViewState,
+    DefaultSidebarWidth,
+    DefaultRequestPercent,
     WorkspaceViewStateVersion,
     type WorkspaceViewState,
 } from './workspaceViewState.js';
@@ -70,6 +72,8 @@ export function useWorkspace() {
     const collectionId = ref('');
     const search = ref('');
     const sidebarSearchVisible = ref(false);
+    const sidebarWidth = ref(DefaultSidebarWidth);
+    const requestPercent = ref(DefaultRequestPercent);
     const tab = computed(() =>
         tabs.value.find((item) => item.request.id === active.value),
     );
@@ -195,6 +199,8 @@ export function useWorkspace() {
         responseBodyPreviews.value = saved.responseBodyPreviews;
         responseBodyFormatting.value = saved.responseBodyFormatting;
         sidebarSearchVisible.value = saved.sidebarSearchVisible;
+        sidebarWidth.value = saved.sidebarWidth;
+        requestPercent.value = saved.requestPercent;
     }
 
     let pendingViewStateSave = Promise.resolve();
@@ -209,7 +215,7 @@ export function useWorkspace() {
     }
 
     watch(
-        [documentTabIds, active, expandedCollectionIds, requestPanels, responsePanels, responseBodyFormats, responseBodyPreviews, responseBodyFormatting, sidebarSearchVisible],
+        [documentTabIds, active, expandedCollectionIds, requestPanels, responsePanels, responseBodyFormats, responseBodyPreviews, responseBodyFormatting, sidebarSearchVisible, sidebarWidth, requestPercent],
         () => {
             if (!workspaceReady.value) return;
             const requestIds = new Set(workspace.value.collections.flatMap(owner =>
@@ -235,6 +241,8 @@ export function useWorkspace() {
                 responseBodyPreviews: filterRecord(responseBodyPreviews.value),
                 responseBodyFormatting: filterRecord(responseBodyFormatting.value),
                 sidebarSearchVisible: sidebarSearchVisible.value,
+                sidebarWidth: sidebarWidth.value,
+                requestPercent: requestPercent.value,
             }).catch(error => console.error('Could not persist API Tester view state.', error));
         },
         {deep: true, flush: 'sync'},
@@ -769,6 +777,8 @@ export function useWorkspace() {
         collectionId,
         search,
         sidebarSearchVisible,
+        sidebarWidth,
+        requestPercent,
         tab,
         collection,
         environment,
