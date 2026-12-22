@@ -1,47 +1,110 @@
-//! The desktop window: a WebView2 (wry) view of the local server.
+//! The desktop window: a frameless WebView2 (wry) view of the local server. The page draws its
+//! own title bar and sends window commands (drag, minimize, maximize, close) over wry's IPC.
 
 use std::path::Path;
 use tao::dpi::LogicalSize;
 use tao::event::{Event, WindowEvent};
-use tao::event_loop::{ControlFlow, EventLoop};
-use tao::window::WindowBuilder;
-use wry::{WebContext, WebViewBuilder};
+use tao::event_loop::{ControlFlow, EventLoopBuilder};
+use tao::window::{Window, WindowBuilder};
+use wry::{WebContext, WebView, WebViewBuilder};
 
 const TITLE: &str = "API Tester";
 const WIDTH: f64 = 1280.0;
 const HEIGHT: f64 = 820.0;
 const MINIMUM_WIDTH: f64 = 720.0;
 const MINIMUM_HEIGHT: f64 = 480.0;
+/// The page's hook for window state; see web/src/bus/WindowControls.vue.
+const STATE_HOOK: &str = "window.__apiTesterWindowState";
+
+/// A window command from the page's title bar.
+#[derive(Debug, Clone, Copy)]
+enum Command {
+    Drag,
+    Minimize,
+    ToggleMaximize,
+    Close,
+    QueryState,
+}
+
+impl Command {
+    fn parse(message: &str) -> Option<Self> {
+        Some(match message {
+            "drag" => Self::Drag,
+            "minimize" => Self::Minimize,
+            "toggle-maximize" => Self::ToggleMaximize,
+            "close" => Self::Close,
+            "state" => Self::QueryState,
+            _ => return None,
+        })
+    }
+}
 
 /// Opens the window and runs the event loop until it is closed. Never returns.
 pub fn run(url: &str, data_dir: &Path) -> anyhow::Result<()> {
-    let event_loop = EventLoop::new();
+    let event_loop = EventLoopBuilder::<Command>::with_user_event().build();
     let builder = WindowBuilder::new();
     #[cfg(windows)]
-    let builder = with_icon(builder);
+    let builder = with_windows_frame(builder);
     let window = builder
         .with_title(TITLE)
+        .with_decorations(false)
         .with_inner_size(LogicalSize::new(WIDTH, HEIGHT))
         .with_min_inner_size(LogicalSize::new(MINIMUM_WIDTH, MINIMUM_HEIGHT))
         .build(&event_loop)?;
     // Keep WebView2's profile beside the app data instead of next to the executable.
     let mut context = WebContext::new(Some(data_dir.join("webview")));
-    let webview = WebViewBuilder::new_with_web_context(&mut context).with_url(url).build(&window)?;
+    let proxy = event_loop.create_proxy();
+    let webview = WebViewBuilder::new_with_web_context(&mut context)
+        .with_url(url)
+        .with_ipc_handler(move |request| {
+            if let Some(command) = Command::parse(request.body()) {
+                let _ = proxy.send_event(command);
+            }
+        })
+        .build(&window)?;
     event_loop.run(move |event, _, control_flow| {
-        let _keep_alive = (&window, &webview);
         *control_flow = ControlFlow::Wait;
-        if let Event::WindowEvent { event: WindowEvent::CloseRequested, .. } = event {
-            *control_flow = ControlFlow::Exit;
+        match event {
+            Event::UserEvent(command) => {
+                if handle(command, &window, &webview) {
+                    *control_flow = ControlFlow::Exit;
+                }
+            }
+            Event::WindowEvent { event: WindowEvent::Resized(_), .. } => report_state(&window, &webview),
+            Event::WindowEvent { event: WindowEvent::CloseRequested, .. } => *control_flow = ControlFlow::Exit,
+            _ => {}
         }
     })
 }
 
-/// Uses the icon embedded by build.rs for the title bar and the taskbar.
+/// Applies a command; returns true when the app should exit.
+fn handle(command: Command, window: &Window, webview: &WebView) -> bool {
+    match command {
+        Command::Drag => {
+            let _ = window.drag_window();
+        }
+        Command::Minimize => window.set_minimized(true),
+        Command::ToggleMaximize => window.set_maximized(!window.is_maximized()),
+        Command::Close => return true,
+        Command::QueryState => report_state(window, webview),
+    }
+    false
+}
+
+/// Tells the page whether the window is maximized, so it can show the restore icon.
+fn report_state(window: &Window, webview: &WebView) {
+    let script = format!("{STATE_HOOK}?.({{maximized: {}}})", window.is_maximized());
+    let _ = webview.evaluate_script(&script);
+}
+
+/// The embedded icon for the taskbar and Alt+Tab, plus the native shadow and rounded corners
+/// that a frameless window would otherwise lose.
 #[cfg(windows)]
-fn with_icon(builder: WindowBuilder) -> WindowBuilder {
+fn with_windows_frame(builder: WindowBuilder) -> WindowBuilder {
     use tao::platform::windows::{IconExtWindows, WindowBuilderExtWindows};
     use tao::window::Icon;
     const ICON_RESOURCE_ID: u16 = 1;
+    let builder = builder.with_undecorated_shadow(true);
     let (Ok(small), Ok(large)) = (Icon::from_resource(ICON_RESOURCE_ID, None), Icon::from_resource(ICON_RESOURCE_ID, None)) else {
         return builder;
     };

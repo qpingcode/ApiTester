@@ -109,11 +109,11 @@ onBeforeUnmount(() => {
           <Icon name="more"/>
           {{ t.CollectionSettings() }}
         </button>
-        <button role="menuitem" @click="perform(() => emit('rename'))">
-          <Icon name="edit"/>
-          {{ t.Rename() }}
-        </button>
       </template>
+      <button role="menuitem" @click="perform(() => emit('rename'))">
+        <Icon name="edit"/>
+        {{ t.Rename() }}
+      </button>
       <button role="menuitem" @click="perform(() => emit('copy'))">
         <Icon name="copy"/>
         {{ t.Duplicate() }}

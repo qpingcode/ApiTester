@@ -14,8 +14,8 @@ import WorkspaceDialogs from './features/workspace/WorkspaceDialogs.vue';
 import Icon from './components/common/Icon.vue';
 import IconButton from './components/common/IconButton.vue';
 import {notification} from './services/rpc.js';
-import WorkspaceTools from './features/workspace/WorkspaceTools.vue';
-import {WorkspaceTool} from './features/workspace/workspaceToolTypes.js';
+import ThemeToggle from '../bus/ThemeToggle.vue';
+import WindowControls from '../bus/WindowControls.vue';
 
 const controller = useWorkspace();
 provide(WorkspaceKey, controller);
@@ -33,10 +33,11 @@ const responseMaximized = ref(false);
   <main class="app-shell" :inert="!workspaceReady" :aria-busy="!workspaceReady">
     <header class="app-header">
       <div class="header-actions">
-        <WorkspaceTools :tool="WorkspaceTool.Import"/>
-        <WorkspaceTools :tool="WorkspaceTool.Export"/>
-        <WorkspaceTools :tool="WorkspaceTool.History"/>
         <EnvironmentBar/>
+      </div>
+      <div class="title-bar-trailing">
+        <ThemeToggle/>
+        <WindowControls/>
       </div>
     </header>
     <SplitPane

@@ -344,6 +344,17 @@ export function useWorkspace() {
         revealRequestId.value = copy.id;
     }
 
+    /** Renames a saved request and keeps an open tab's name in step without marking it unsaved. */
+    async function renameRequest(request: ApiRequest, value: string) {
+        const name = value.trim();
+        if (!name || name === request.name) return;
+        await mutate(() => (request.name = name));
+        const item = tabs.value.find(tab => tab.request.id === request.id);
+        if (!item) return;
+        if (item.baseline) item.baseline = JSON.stringify({...JSON.parse(item.baseline), name});
+        item.request.name = name;
+    }
+
     function activateRequest(id: string) {
         active.value = id;
         runnerActive.value = false;
@@ -790,6 +801,7 @@ export function useWorkspace() {
         deleteCollection,
         open,
         duplicateRequest,
+        renameRequest,
         activateRequest,
         showRunner,
         closeRunner,

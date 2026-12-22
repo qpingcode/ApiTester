@@ -4,6 +4,8 @@ import {useWorkspaceContext} from '../workspace/context.js';
 import IconButton from '../../components/common/IconButton.vue';
 import Icon from '../../components/common/Icon.vue';
 import RequestTabContextMenu from './RequestTabContextMenu.vue';
+import RequestTabActions from './RequestTabActions.vue';
+import {collectionPath} from '../../../shared/collectionTree.js';
 import type {Tab} from '../workspace/workspaceTypes.js';
 import {ListDropKind, listInsertionIndex} from '../../../shared/listReorder.js';
 import {
@@ -41,6 +43,9 @@ const firstVisible = ref(0);
 const menuOpen = ref(false);
 const contextMenu = ref<{item: Tab; x: number; y: number; trigger: HTMLElement}>();
 const dragSession = ref<DocumentTabDragSession>();
+const tabActions = ref<InstanceType<typeof RequestTabActions>>();
+const renamingId = ref('');
+let nameBeforeRename = '';
 const dropTarget = ref<DocumentTabDropTarget>();
 const documents = computed<Document[]>(() => {
   const values: Document[] = [];
@@ -69,7 +74,8 @@ function measure() {
   const styles = getComputedStyle(tabBar.value);
   const tabWidth = parseFloat(styles.getPropertyValue('--request-tab-width'));
   const overflowWidth = parseFloat(styles.getPropertyValue('--request-tabs-overflow-width'));
-  const width = tabBar.value.clientWidth;
+  const actionsWidth = (tabActions.value?.$el as HTMLElement | undefined)?.offsetWidth ?? 0;
+  const width = tabBar.value.clientWidth - actionsWidth;
   const reservedWidth = documents.value.length * tabWidth > width ? overflowWidth : 0;
   capacity.value = Math.max(1, Math.floor((width - reservedWidth) / tabWidth));
   revealActive();
@@ -89,6 +95,28 @@ watch([activeDocumentId, capacity], () => {
   revealActive();
   menuOpen.value = false;
 });
+
+/** Collection path and request name, shown when hovering a tab. */
+function tabPath(item: Tab): string {
+  const owner = workspace.value.collections.find(collection => collection.id === item.collectionId);
+  return owner ? `${collectionPath(workspace.value.collections, owner)} / ${item.request.name}` : item.request.name;
+}
+
+async function startRename(item: Tab) {
+  activateRequest(item.request.id);
+  nameBeforeRename = item.request.name;
+  renamingId.value = item.request.id;
+  await nextTick();
+  const input = tabBar.value?.querySelector<HTMLInputElement>('.tab-rename-input');
+  input?.focus();
+  input?.select();
+}
+
+function finishRename(item: Tab, keep: boolean) {
+  if (renamingId.value !== item.request.id) return;
+  if (!keep || !item.request.name.trim()) item.request.name = nameBeforeRename;
+  renamingId.value = '';
+}
 
 async function toggleMenu() {
   menuOpen.value = !menuOpen.value;
@@ -301,7 +329,15 @@ onBeforeUnmount(() => {
            @contextmenu="document.kind === DocumentKind.Request && showContextMenu($event, document.item)"
            @keydown="document.kind === DocumentKind.Request && showContextMenu($event, document.item)">
         <template v-if="document.kind === DocumentKind.Request">
-          <button :title="document.item.request.name" @click="activateRequest(document.id)">
+          <div v-if="renamingId === document.id" class="tab-rename">
+            <span class="method-label" :data-method="document.item.request.method">{{ document.item.request.method }}</span>
+            <input v-model="document.item.request.name" class="tab-rename-input" :aria-label="t.Rename()"
+                   @pointerdown.stop @keydown.stop @keydown.enter.prevent="finishRename(document.item, true)"
+                   @keydown.esc.prevent="finishRename(document.item, false)"
+                   @blur="finishRename(document.item, true)"/>
+          </div>
+          <button v-else :title="tabPath(document.item)" @click="activateRequest(document.id)"
+                  @dblclick="startRename(document.item)">
             <span class="method-label" :data-method="document.item.request.method">{{ document.item.request.method }}</span>
             <span class="tab-name">{{ document.item.request.name }}</span>
             <span v-if="dirty(document.item)" class="dirty-dot" :title="t.Unsaved({name: document.item.request.name})"/>
@@ -322,6 +358,7 @@ onBeforeUnmount(() => {
       <IconButton icon="chevron-down" :label="t.HiddenRequests()" aria-haspopup="menu" :aria-expanded="menuOpen"
                   @click="toggleMenu" @keydown.down.prevent="toggleMenu"/>
     </div>
+    <RequestTabActions ref="tabActions"/>
     <div v-if="menuOpen && hiddenDocuments.length" ref="overflowMenu" class="request-tabs-menu" role="menu"
          :aria-label="t.HiddenRequests()" @keydown="navigateMenu">
       <button v-for="document in hiddenDocuments" :key="document.id" role="menuitem" @click="selectHidden(document)">
@@ -341,7 +378,8 @@ onBeforeUnmount(() => {
                            :trigger="contextMenu.trigger" :new-label="t.NewRequest()"
                            :duplicate-label="t.DuplicateTab()" :close-label="t.CloseTab()"
                            :close-others-label="t.CloseOtherTabs()" :close-all-label="t.CloseAllTabs()"
-                           :reveal-label="t.RevealInSidebar()" @close="contextMenu = undefined"
+                           :reveal-label="t.RevealInSidebar()" :rename-label="t.Rename()" @close="contextMenu = undefined"
+                           @rename="startRename(contextMenu.item)"
                            @create="createRequest(owner(contextMenu.item))"
                            @duplicate="owner(contextMenu.item) && duplicateRequest(contextMenu.item.request, owner(contextMenu.item)!)"
                            @close-tab="closeTab(contextMenu.item)" @close-others="closeOtherTabs(contextMenu.item)"

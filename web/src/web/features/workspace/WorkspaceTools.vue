@@ -17,7 +17,7 @@ import Icon from '../../components/common/Icon.vue';
 import {WorkspaceTool as ToolTab} from './workspaceToolTypes.js';
 import {collectionPath, flattenCollectionTree} from '../../../shared/collectionTree.js';
 
-const props = defineProps<{ tool: ToolTab; requestId?: string; requestName?: string; iconOnly?: boolean }>();
+const props = defineProps<{ tool: ToolTab; requestId?: string; requestName?: string; iconOnly?: boolean; noTrigger?: boolean }>();
 const ToolIcons = {[ToolTab.Import]: 'download', [ToolTab.Export]: 'upload', [ToolTab.History]: 'history'} as const;
 
 enum ImportKind { Curl = 'curl', Json = 'json' }
@@ -28,6 +28,7 @@ const HistoryPageSize = 5;
 
 const {t, workspace, mutate, open, uid, batch, tabs, confirm} = useWorkspaceContext();
 const visible = ref(false);
+defineExpose({open: () => visible.value = true});
 const dialog = ref<HTMLDialogElement>();
 const current = computed(() => props.tool);
 const title = computed(() => props.tool === ToolTab.Import
@@ -181,7 +182,8 @@ function reopenSelected() {
 }
 </script>
 <template>
-  <IconButton v-if="iconOnly" icon="history" :label="title" @click="visible = true"/>
+  <template v-if="noTrigger"/>
+  <IconButton v-else-if="iconOnly" icon="history" :label="title" @click="visible = true"/>
   <button v-else class="workspace-tools-button" @click="visible = true">
     <Icon :name="ToolIcons[tool]"/>
     {{ title }}

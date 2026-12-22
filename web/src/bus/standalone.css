@@ -1,0 +1,187 @@
+/* Styles for standalone-only components, appended to dist/style.css by build.mjs. */
+
+.theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex: none;
+}
+
+.theme-toggle-icon {
+    width: 15px;
+    height: 15px;
+    fill: none;
+    stroke: var(--muted);
+    stroke-width: 2;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.theme-toggle-icon.active {
+    stroke: var(--interactive-text);
+}
+
+.theme-toggle-switch {
+    position: relative;
+    width: 32px;
+    height: 18px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    background: var(--surface);
+    cursor: pointer;
+}
+
+.theme-toggle-switch:hover,
+.theme-toggle-switch:focus-visible {
+    border-color: var(--accent);
+}
+
+.theme-toggle-thumb {
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: var(--accent);
+    transition: transform 0.15s ease;
+}
+
+.theme-toggle-switch[aria-checked='true'] .theme-toggle-thumb {
+    transform: translateX(14px);
+}
+
+/* Desktop-app feel: text is not selectable except in editable fields and the response body. */
+body {
+    user-select: none;
+}
+
+input,
+textarea,
+[contenteditable]:not([contenteditable='false']),
+.response-body-content {
+    user-select: text;
+}
+
+/* Import / Export / History in the environment "···" menu. */
+.menu-popover .menu-icon-item {
+    align-items: center;
+    gap: 8px;
+}
+
+.menu-separator {
+    height: 1px;
+    margin: 4px 2px;
+    border: 0;
+    background: var(--border);
+}
+
+/* The selected tab joins the editor below: the bar's bottom line is an inset shadow that the
+   selected tab's background covers. */
+.document-tabs-bar {
+    border-bottom: 0;
+    box-shadow: inset 0 -1px 0 var(--border);
+}
+
+/* Save and Copy as cURL at the end of the tab bar (the breadcrumb row is gone). */
+.request-tab-actions {
+    display: flex;
+    align-items: center;
+    flex: none;
+    gap: 2px;
+    padding: 0 8px;
+    border-left: 1px solid var(--border);
+}
+
+.request-tab-actions .save-button {
+    color: var(--mt-text, #fff);
+}
+
+.request-tab-actions .save-button.has-unsaved-changes {
+    color: var(--interactive-text);
+}
+
+.request-pane .request-editor > .url-bar {
+    margin-top: 14px;
+}
+
+/* Inline rename (double-click a tab). */
+.tab-rename {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: 6px;
+    min-width: 0;
+    padding: 0 2px;
+}
+
+.tab-rename-input {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 5px;
+    font-size: 12px;
+}
+
+/* Inline rename of a request in the sidebar (double-click or context menu). */
+.request-title.sidebar-rename {
+    display: flex;
+    align-items: center;
+    padding: 2px 0;
+}
+
+.sidebar-rename-input {
+    flex: 1;
+    min-width: 0;
+    padding: 3px 5px;
+    font-size: 12px;
+}
+
+/* The app header is the window's title bar in the desktop app (frameless window). */
+.title-bar-trailing {
+    display: flex;
+    align-items: center;
+    align-self: stretch;
+    flex: none;
+    gap: 12px;
+}
+
+:root.app-window .app-header {
+    padding-right: 0;
+}
+
+.window-controls {
+    display: flex;
+    align-self: stretch;
+}
+
+.window-control {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 46px;
+    height: 100%;
+    padding: 0;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    color: var(--mt-text, #e4e7ec);
+}
+
+.window-control svg {
+    width: 10px;
+    height: 10px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1;
+    shape-rendering: crispEdges;
+}
+
+.window-control:hover:not(:disabled) {
+    background: var(--hover);
+}
+
+.window-control.window-close:hover:not(:disabled) {
+    background: #e81123;
+    color: #fff;
+}

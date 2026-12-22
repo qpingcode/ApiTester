@@ -61,6 +61,7 @@ const {
   deleteCollection,
   open,
   duplicateRequest,
+  renameRequest,
   deleteRequest,
   relocateRequest,
   openRunner,
@@ -68,6 +69,21 @@ const {
   revealRequestId,
 } = useWorkspaceContext();
 const expanded = expandedCollectionIds;
+const renamingRequestId = ref('');
+
+async function startRequestRename(request: ApiRequest) {
+  renamingRequestId.value = request.id;
+  await nextTick();
+  const input = treeElement.value?.querySelector<HTMLInputElement>('.sidebar-rename-input');
+  input?.focus();
+  input?.select();
+}
+
+function finishRequestRename(request: ApiRequest, value: string | null) {
+  if (renamingRequestId.value !== request.id) return;
+  renamingRequestId.value = '';
+  if (value !== null) void renameRequest(request, value).catch(console.error);
+}
 
 type RequestDropTarget = {collectionId: string; requestId?: string; kind: RequestDropKind};
 type RequestDragSession = {
@@ -299,6 +315,9 @@ onBeforeUnmount(endRequestDrag);
                              :drop-collection-id="dropTarget?.collectionId ?? ''"
                              :drop-request-id="dropTarget?.requestId ?? ''"
                              :drop-kind="dropTarget?.kind ?? ''"
+                             :renaming-request-id="renamingRequestId"
+                             @request-rename="startRequestRename"
+                             @request-rename-done="finishRequestRename"
                              @toggle="toggleCollection"
                              @select="selectCollectionNode"
                              @open-request="(request, owner) => open(request, owner.id)"
@@ -314,6 +333,7 @@ onBeforeUnmount(endRequestDrag);
                       :x="requestMenu.x" :y="requestMenu.y" :trigger="requestMenu.trigger"
                       :label="requestMenu.request.name"
                       @close="requestMenu = undefined"
+                      @rename="startRequestRename(requestMenu.request)"
                       @copy="duplicateRequest(requestMenu.request, requestMenu.owner)"
                       @delete="deleteRequest(requestTab(requestMenu.request, requestMenu.owner))"/>
   <SidebarContextMenu v-if="collectionMenu" :kind="SidebarMenuKind.Collection"

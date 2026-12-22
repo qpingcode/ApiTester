@@ -16,6 +16,13 @@ const {
   clearCookies,
 } = useWorkspaceContext();
 import Icon from '../../components/common/Icon.vue';
+import WorkspaceTools from './WorkspaceTools.vue';
+import {WorkspaceTool} from './workspaceToolTypes.js';
+
+type ToolDialog = InstanceType<typeof WorkspaceTools>;
+const importTool = ref<ToolDialog>();
+const exportTool = ref<ToolDialog>();
+const historyTool = ref<ToolDialog>();
 
 const menu = ref<HTMLDetailsElement | null>(null);
 const selector = ref<HTMLDetailsElement | null>(null);
@@ -118,6 +125,19 @@ onBeforeUnmount(() => {
         <Icon name="more"/>
       </summary>
       <div class="menu-popover" @click="dismissAction">
+        <button class="menu-icon-item" @click="importTool?.open()">
+          <Icon name="download"/>
+          {{ t.Import() }}
+        </button>
+        <button class="menu-icon-item" @click="exportTool?.open()">
+          <Icon name="upload"/>
+          {{ t.Export() }}
+        </button>
+        <button class="menu-icon-item" @click="historyTool?.open()">
+          <Icon name="history"/>
+          {{ t.History() }}
+        </button>
+        <hr class="menu-separator"/>
         <button :disabled="!environment" @click="duplicateEnvironment">
           {{ t.Duplicate() }}
         </button
@@ -132,5 +152,8 @@ onBeforeUnmount(() => {
         <button @click="defaults">{{ t.Defaults() }}</button>
       </div>
     </details>
+    <WorkspaceTools ref="importTool" :tool="WorkspaceTool.Import" no-trigger/>
+    <WorkspaceTools ref="exportTool" :tool="WorkspaceTool.Export" no-trigger/>
+    <WorkspaceTools ref="historyTool" :tool="WorkspaceTool.History" no-trigger/>
   </div>
 </template>

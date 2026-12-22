@@ -1,3 +1,8 @@
+import {applyTheme, savedTheme} from './theme.js';
+
+// Apply the saved theme before the UI mounts, so it never flashes the other theme.
+applyTheme(savedTheme());
+
 // Stand-in for `@qping/plugin-bus/web`: the same client surface the UI uses
 // (call / on / i18n / HostEvents), backed by HTTP calls to the local Rust server.
 

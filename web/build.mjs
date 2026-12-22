@@ -53,7 +53,8 @@ const options = {
 function copyStatic() {
     fs.mkdirSync(outdir, {recursive: true});
     fs.copyFileSync(path.join(root, 'src/web/index.html'), path.join(outdir, 'index.html'));
-    fs.copyFileSync(path.join(root, 'src/web/style.css'), path.join(outdir, 'style.css'));
+    fs.writeFileSync(path.join(outdir, 'style.css'),
+        fs.readFileSync(path.join(root, 'src/web/style.css'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'src/bus/standalone.css'), 'utf8'));
     fs.cpSync(path.join(root, 'i18n/locales'), path.join(outdir, 'i18n'), {recursive: true});
 }
 
@@ -64,6 +65,7 @@ if (watching) {
     fs.watch(path.join(root, 'src/web'), {recursive: true}, (_event, file) => {
         if (file === 'index.html' || file === 'style.css') copyStatic();
     });
+    fs.watch(path.join(root, 'src/bus/standalone.css'), () => copyStatic());
     console.log('Watching web sources...');
 } else {
     fs.rmSync(outdir, {recursive: true, force: true});

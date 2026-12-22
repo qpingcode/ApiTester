@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import {useWorkspaceContext} from '../workspace/context.js';
-import IconButton from '../../components/common/IconButton.vue';
 import PairTable from '../../components/common/PairTable.vue';
 import VariableInput from '../../components/common/VariableInput.vue';
 
@@ -11,8 +10,6 @@ const {
   requestPanels,
   RequestPanelId,
   workspace,
-  saveTab,
-  dirty,
   changeUrl,
   changeParams,
   send,
@@ -26,40 +23,7 @@ import AuthenticationEditor from '../../components/common/AuthenticationEditor.v
 import BodyEditor from './BodyEditor.vue';
 import RequestSettingsEditor from './RequestSettingsEditor.vue';
 import ScriptsEditor from '../../components/common/ScriptsEditor.vue';
-import {Routes} from '../../../shared/model.js';
-import {notification, rpc} from '../../services/rpc.js';
-import {collectionPath} from '../../../shared/collectionTree.js';
 
-const {environment} = useWorkspaceContext();
-
-async function copyCurl() {
-  if (!tab.value) return;
-  const curl = await rpc<string>(Routes.curl, {
-    request: tab.value.request,
-    collection: requestCollection.value,
-    variables: environment.value?.variables || [],
-    environmentId: workspace.value.environmentId
-  }).catch(() => undefined);
-  if (!curl) return;
-  try {
-    await navigator.clipboard.writeText(curl);
-    notification.value = t.value.Copied();
-  } catch (error) {
-    notification.value = t.value.CopyFailed();
-    console.error(error);
-  }
-}
-
-const requestCollection = computed(() =>
-    workspace.value.collections.find(
-        (owner) => owner.id === tab.value?.collectionId,
-    ),
-);
-const requestCollectionPath = computed(() =>
-    requestCollection.value
-        ? collectionPath(workspace.value.collections, requestCollection.value)
-        : t.value.Collections(),
-);
 const panels = [
   RequestPanelId.Params,
   RequestPanelId.Headers,
@@ -121,23 +85,6 @@ async function sendFromUrl(event: KeyboardEvent) {
 </script>
 <template>
   <div v-if="tab" class="request-editor">
-    <div class="request-heading">
-      <span class="breadcrumb"
-      >{{ requestCollectionPath }} /</span
-      ><input
-        class="request-name"
-        v-model="tab.request.name"
-        :aria-label="t.Key()"
-    />
-      <IconButton
-          class="save-button"
-          :class="{ 'has-unsaved-changes': dirty(tab) }"
-          icon="save"
-          :label="t.Save()"
-          @click="saveTab(tab)"
-      />
-      <IconButton icon="copy" :label="t.CopyCurl()" @click="copyCurl"/>
-    </div>
     <div class="url-bar">
       <select
           v-model="tab.request.method"

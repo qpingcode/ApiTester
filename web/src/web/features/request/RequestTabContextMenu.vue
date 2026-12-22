@@ -4,10 +4,10 @@ import Icon from '../../components/common/Icon.vue';
 
 const props = defineProps<{
   x: number; y: number; trigger: HTMLElement; newLabel: string; duplicateLabel: string;
-  closeLabel: string; closeOthersLabel: string; closeAllLabel: string; revealLabel: string;
+  closeLabel: string; closeOthersLabel: string; closeAllLabel: string; revealLabel: string; renameLabel: string;
 }>();
 const emit = defineEmits<{
-  close: []; create: []; duplicate: []; closeTab: []; closeOthers: []; closeAll: []; reveal: [];
+  close: []; create: []; duplicate: []; rename: []; closeTab: []; closeOthers: []; closeAll: []; reveal: [];
 }>();
 const menu = ref<HTMLElement>();
 const left = ref(props.x);
@@ -61,6 +61,7 @@ onBeforeUnmount(() => {
          :style="{left: left + 'px', top: top + 'px'}" @keydown="keydown" @contextmenu.prevent>
       <button role="menuitem" @click="perform(() => emit('create'))"><Icon name="plus"/>{{ newLabel }}</button>
       <button role="menuitem" @click="perform(() => emit('duplicate'))"><Icon name="copy"/>{{ duplicateLabel }}</button>
+      <button role="menuitem" @click="perform(() => emit('rename'))"><Icon name="edit"/>{{ renameLabel }}</button>
       <button role="menuitem" @click="perform(() => emit('closeTab'))"><Icon name="close"/>{{ closeLabel }}</button>
       <button role="menuitem" @click="perform(() => emit('closeOthers'))"><Icon name="close"/>{{ closeOthersLabel }}</button>
       <button role="menuitem" @click="perform(() => emit('closeAll'))"><Icon name="close"/>{{ closeAllLabel }}</button>

@@ -20,6 +20,7 @@ const props = defineProps<{
   dropCollectionId: string;
   dropRequestId: string;
   dropKind: RequestDropKind | '';
+  renamingRequestId: string;
 }>();
 const emit = defineEmits<{
   toggle: [id: string];
@@ -28,7 +29,13 @@ const emit = defineEmits<{
   collectionMenu: [event: MouseEvent | KeyboardEvent, owner: Collection];
   requestMenu: [event: MouseEvent | KeyboardEvent, request: ApiRequest, owner: Collection];
   requestDragStart: [event: PointerEvent, request: ApiRequest, owner: Collection];
+  requestRename: [request: ApiRequest];
+  requestRenameDone: [request: ApiRequest, value: string | null];
 }>();
+
+function inputValue(event: Event): string {
+  return (event.target as HTMLInputElement).value;
+}
 
 const t = useText();
 const children = computed(() => childCollections(props.collections, props.owner.id)
@@ -78,6 +85,9 @@ function requestRowClass(request: ApiRequest) {
                              :drop-collection-id="dropCollectionId"
                              :drop-request-id="dropRequestId"
                              :drop-kind="dropKind"
+                             :renaming-request-id="renamingRequestId"
+                             @request-rename="emit('requestRename', $event)"
+                             @request-rename-done="(request, value) => emit('requestRenameDone', request, value)"
                              @toggle="emit('toggle', $event)"
                              @select="emit('select', $event)"
                              @open-request="(request, owner) => emit('openRequest', request, owner)"
@@ -91,7 +101,16 @@ function requestRowClass(request: ApiRequest) {
            @pointerdown="emit('requestDragStart', $event, request, owner)"
            @contextmenu="emit('requestMenu', $event, request, owner)"
            @keydown="emit('requestMenu', $event, request, owner)">
-        <button class="request-title" :data-request-id="request.id" @click="emit('openRequest', request, owner)">
+        <div v-if="renamingRequestId === request.id" class="request-title sidebar-rename">
+          <span class="method-label" :data-method="request.method">{{ SidebarMethodAbbreviations[request.method] ?? request.method }}</span>
+          <input class="sidebar-rename-input" :value="request.name" :aria-label="t.Rename()"
+                 @pointerdown.stop @keydown.stop
+                 @keydown.enter.prevent="emit('requestRenameDone', request, inputValue($event))"
+                 @keydown.esc.prevent="emit('requestRenameDone', request, null)"
+                 @blur="emit('requestRenameDone', request, inputValue($event))"/>
+        </div>
+        <button v-else class="request-title" :data-request-id="request.id" @click="emit('openRequest', request, owner)"
+                @dblclick="emit('requestRename', request)">
           <span class="method-label" :data-method="request.method" :title="request.method"
                 :aria-label="request.method">{{ SidebarMethodAbbreviations[request.method] ?? request.method }}</span>
           <span>{{ request.name }}</span>
