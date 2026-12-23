@@ -374,3 +374,15 @@ textarea,
 .settings-fields.disabled input {
     cursor: not-allowed;
 }
+
+/* Sidebar tree: no grey hover blocks on the individual toggle/title buttons (they split a row into
+   pieces); hover only tints the text, like the request tabs. Selected rows keep their highlight. */
+.collection-tree button:hover:not(:disabled) {
+    background: transparent;
+}
+
+.collection-tree .collection-toggle:hover:not(:disabled),
+.collection-tree .collection-title:hover:not(:disabled) > span:first-of-type,
+.collection-tree .request-title:hover:not(:disabled) > span:last-child {
+    color: var(--interactive-text);
+}
