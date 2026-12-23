@@ -62,7 +62,7 @@ async function save() {
                                   @change="draft.settings = ($event.target as HTMLInputElement).checked ? clone(workspace.defaults) : undefined"/>
         {{ t.OverrideCollectionSettings() }}
       </label>
-      <SettingsEditor v-if="draft.settings" :value="draft.settings"/>
+      <SettingsEditor :value="draft.settings ?? workspace.defaults" :disabled="!draft.settings"/>
     </div>
     <div class="dialog-actions">
       <button @click="emit('close')">{{ t.Cancel() }}</button>

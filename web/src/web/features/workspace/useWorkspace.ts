@@ -639,9 +639,15 @@ export function useWorkspace() {
         }
     }
 
+    /** The settings a request runs with when it does not override them: its collection's, else the defaults. */
+    function inheritedSettings(item: Tab): Settings {
+        const owner = workspace.value.collections.find(collection => collection.id === item.collectionId);
+        return owner?.settings || workspace.value.defaults;
+    }
+
     function override(item: Tab, event: Event) {
         item.request.settings = (event.target as HTMLInputElement).checked
-            ? clone(workspace.value.defaults)
+            ? clone(inheritedSettings(item))
             : undefined;
     }
 
@@ -844,6 +850,7 @@ export function useWorkspace() {
         formatBody,
         pickBinary,
         override,
+        inheritedSettings,
         runInput,
         monitor,
         send: sendRequest,

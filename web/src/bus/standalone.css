@@ -345,3 +345,13 @@ textarea,
     padding: 6px 8px 6px 30px;
     color: var(--muted);
 }
+
+/* Inherited settings are shown read-only until "override" is checked. */
+.settings-fields.disabled {
+    opacity: 0.5;
+}
+
+.settings-fields.disabled label,
+.settings-fields.disabled input {
+    cursor: not-allowed;
+}
