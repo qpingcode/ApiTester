@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, ref, onMounted, onBeforeUnmount} from 'vue';
+import {computed, nextTick, ref, onMounted, onBeforeUnmount} from 'vue';
 import {useWorkspaceContext} from './context.js';
 import IconButton from '../../components/common/IconButton.vue';
 
@@ -27,13 +27,19 @@ const historyTool = ref<ToolDialog>();
 const menu = ref<HTMLDetailsElement | null>(null);
 const selector = ref<HTMLDetailsElement | null>(null);
 const environmentSearch = ref('');
+const searchInput = ref<HTMLInputElement | null>(null);
 const filteredEnvironments = computed(() => {
   const query = environmentSearch.value.trim().toLocaleLowerCase();
   return workspace.value.environments.filter(owner => owner.name.toLocaleLowerCase().includes(query));
 });
 
-function resetEnvironmentSearch() {
-  if (!selector.value?.open) environmentSearch.value = '';
+async function onSelectorToggle() {
+  if (!selector.value?.open) {
+    environmentSearch.value = '';
+    return;
+  }
+  await nextTick();
+  searchInput.value?.focus();
 }
 
 function createEnvironment() {
@@ -85,23 +91,28 @@ onBeforeUnmount(() => {
 </script>
 <template>
   <div class="environment-bar">
-    <Icon name="globe"/>
-    <details ref="selector" class="menu environment-selector" @toggle="resetEnvironmentSearch">
+    <details ref="selector" class="menu environment-selector" @toggle="onSelectorToggle">
       <summary :aria-label="t.Environments()" :title="environment?.name ?? t.NoEnvironment()">
-        <span>{{ environment?.name ?? t.NoEnvironment() }}</span>
-        <Icon name="chevron-down"/>
+        <Icon name="globe" class="environment-globe"/>
+        <span :class="{'environment-none': !environment}">{{ environment?.name ?? t.NoEnvironment() }}</span>
+        <Icon name="chevron-down" class="environment-chevron"/>
       </summary>
       <div class="menu-popover environment-options" :aria-label="t.Environments()">
-        <input class="environment-search" v-model="environmentSearch" type="search"
-               :placeholder="t.SearchEnvironments()" :aria-label="t.SearchEnvironments()"/>
+        <label class="environment-search-box">
+          <Icon name="search"/>
+          <input ref="searchInput" class="environment-search" v-model="environmentSearch" type="search"
+                 :placeholder="t.SearchEnvironments()" :aria-label="t.SearchEnvironments()"/>
+        </label>
         <div class="environment-option-list">
-          <button :aria-pressed="!workspace.environmentId" @click="selectEnvironment('')">{{
-              t.NoEnvironment()
-            }}
+          <button :aria-pressed="!workspace.environmentId" @click="selectEnvironment('')">
+            <Icon name="check" class="environment-check"/>
+            <span>{{ t.NoEnvironment() }}</span>
           </button>
           <button v-for="owner in filteredEnvironments" :key="owner.id"
                   :aria-pressed="workspace.environmentId === owner.id" :title="owner.name"
-                  @click="selectEnvironment(owner.id)">{{ owner.name }}
+                  @click="selectEnvironment(owner.id)">
+            <Icon name="check" class="environment-check"/>
+            <span>{{ owner.name }}</span>
           </button>
           <p v-if="environmentSearch.trim() && !filteredEnvironments.length" class="environment-no-matches"
              role="status">{{ t.NoMatchingEnvironments() }}</p>

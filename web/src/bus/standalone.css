@@ -203,3 +203,145 @@ textarea,
     left: 0;
     right: auto;
 }
+
+/* Environment selector: a compact chip that opens a light list with a check on the current one. */
+.environment-bar .environment-selector {
+    width: auto;
+    max-width: 220px;
+}
+
+.environment-bar .environment-selector > summary {
+    gap: 6px;
+    height: 28px;
+    padding: 0 8px;
+    border: 1px solid transparent;
+    border-radius: 6px;
+    color: var(--mt-text, #e4e7ec);
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.environment-bar .environment-selector > summary:hover,
+.environment-bar .environment-selector[open] > summary {
+    color: var(--mt-text, #e4e7ec);
+    background: var(--hover);
+    border-color: var(--border);
+}
+
+.environment-bar .environment-selector > summary .icon {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--muted);
+}
+
+.environment-bar .environment-chevron {
+    transition: transform 0.15s ease;
+}
+
+.environment-bar .environment-selector[open] .environment-chevron {
+    transform: rotate(180deg);
+}
+
+.environment-bar .environment-none {
+    color: var(--muted);
+}
+
+.environment-bar .environment-options {
+    top: calc(100% + 4px);
+    width: 260px;
+    padding: 4px;
+    border-radius: 8px;
+}
+
+.environment-bar .environment-search-box {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0 0 4px;
+    padding: 2px 8px 6px;
+    border-bottom: 1px solid var(--border);
+    color: var(--muted);
+}
+
+.environment-bar .environment-search-box .icon {
+    width: 14px;
+    height: 14px;
+    flex: none;
+}
+
+.environment-bar .environment-options .environment-search {
+    flex: 1;
+    min-width: 0;
+    margin: 0;
+    padding: 4px 0;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+.environment-bar .environment-options .environment-search:focus {
+    outline: none;
+}
+
+.environment-bar .environment-option-list > button,
+.environment-bar .environment-option-footer > button {
+    align-items: center;
+    gap: 8px;
+    min-height: 30px;
+    padding: 5px 8px;
+    border: 0;
+    border-radius: 5px;
+    background: transparent;
+    font-weight: 400;
+}
+
+.environment-bar .environment-option-list > button:hover,
+.environment-bar .environment-option-footer > button:hover {
+    background: var(--hover);
+}
+
+.environment-bar .environment-option-list > button[aria-pressed='true'] {
+    color: var(--mt-text, #e4e7ec);
+    background: transparent;
+    font-weight: 600;
+}
+
+.environment-bar .environment-option-list > button[aria-pressed='true']:hover {
+    background: var(--hover);
+}
+
+.environment-bar .environment-check {
+    width: 14px;
+    height: 14px;
+    flex: none;
+    color: var(--interactive-text);
+    visibility: hidden;
+}
+
+.environment-bar .environment-option-list > button[aria-pressed='true'] .environment-check {
+    visibility: visible;
+}
+
+.environment-bar .environment-option-footer {
+    margin-top: 4px;
+    padding-top: 4px;
+}
+
+.environment-bar .environment-option-footer > button {
+    color: var(--muted);
+}
+
+.environment-bar .environment-option-footer > button:hover {
+    color: var(--mt-text, #e4e7ec);
+}
+
+.environment-bar .environment-option-footer .icon {
+    width: 14px;
+    height: 14px;
+}
+
+.environment-bar .environment-no-matches {
+    margin: 0;
+    padding: 6px 8px 6px 30px;
+    color: var(--muted);
+}
