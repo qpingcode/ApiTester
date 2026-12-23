@@ -33,6 +33,13 @@ const responseMaximized = ref(false);
   <main class="app-shell" :inert="!workspaceReady" :aria-busy="!workspaceReady">
     <header class="app-header">
       <div class="header-actions">
+        <div class="app-brand">
+          <span class="app-brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 16 16"><path d="M5 4 1.5 8 5 12M11 4l3.5 4-3.5 4M9.5 2.5l-3 11"/></svg>
+          </span>
+          <span class="app-brand-name">{{ t.Name() }}</span>
+        </div>
+        <span class="header-divider" aria-hidden="true"/>
         <EnvironmentBar/>
       </div>
       <div class="title-bar-trailing">

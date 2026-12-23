@@ -229,15 +229,61 @@ p {
 }
 
 .app-header {
-    height: 40px;
+    position: relative;
+    z-index: 2;
+    height: 44px;
     flex: none;
     display: flex;
     align-items: center;
     justify-content: space-between;
-    padding: 0 18px;
+    padding: 0 18px 0 14px;
     border-bottom: 1px solid var(--border);
-    background: var(--surface-muted);
+    /* A faint accent tint plus a soft drop shadow set the title bar apart from the sidebar below. */
+    background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+    box-shadow: 0 2px 8px var(--mt-shadow, #0005);
     gap: 12px;
+}
+
+.app-brand {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex: none;
+}
+
+.app-brand-mark {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 6px;
+    background: var(--accent);
+    color: var(--accent-text);
+}
+
+.app-brand-mark svg {
+    width: 14px;
+    height: 14px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+
+.app-brand-name {
+    font-size: 14px;
+    font-weight: 600;
+    letter-spacing: 0.2px;
+    color: var(--mt-text, #e4e7ec);
+}
+
+.header-divider {
+    width: 1px;
+    height: 20px;
+    background: var(--border);
+    flex: none;
 }
 
 .header-actions {
