@@ -1,5 +1,5 @@
 <script setup lang="ts">
-// Save and Copy as cURL for the active request, shown at the end of the tab bar.
+// Copy as cURL and Save for the active request, shown at the right end of the URL box.
 import {computed} from 'vue';
 import {useWorkspaceContext} from '../workspace/context.js';
 import IconButton from '../../components/common/IconButton.vue';
@@ -30,6 +30,7 @@ async function copyCurl() {
 </script>
 <template>
   <div v-if="request" class="request-tab-actions">
+    <IconButton icon="code" :label="t.CopyCurl()" @click="copyCurl"/>
     <IconButton
         class="save-button"
         :class="{ 'has-unsaved-changes': dirty(request) }"
@@ -37,6 +38,5 @@ async function copyCurl() {
         :label="t.Save()"
         @click="saveTab(request)"
     />
-    <IconButton icon="copy" :label="t.CopyCurl()" @click="copyCurl"/>
   </div>
 </template>

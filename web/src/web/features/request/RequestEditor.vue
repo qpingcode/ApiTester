@@ -22,6 +22,7 @@ import Icon from '../../components/common/Icon.vue';
 import AuthenticationEditor from '../../components/common/AuthenticationEditor.vue';
 import BodyEditor from './BodyEditor.vue';
 import RequestSettingsEditor from './RequestSettingsEditor.vue';
+import RequestTabActions from './RequestTabActions.vue';
 import ScriptsEditor from '../../components/common/ScriptsEditor.vue';
 
 const panels = [
@@ -85,26 +86,29 @@ async function sendFromUrl(event: KeyboardEvent) {
 </script>
 <template>
   <div v-if="tab" class="request-editor">
-    <div class="url-bar">
-      <select
-          v-model="tab.request.method"
-          :aria-label="t.Method()"
-          :data-method="tab.request.method"
-      >
-        <option v-for="method in HttpMethods" :key="method">
-          {{ method }}
-        </option>
-      </select
-      >
-      <VariableInput
-          class="grow"
-          :value="tab.request.url"
-          :aria-label="t.Url()"
-          :placeholder="t.UrlPlaceholder()"
-          data-primary-input="true"
-          @change="changeUrl($event, tab)"
-          @keydown.enter.prevent="sendFromUrl($event)"
-      />
+    <div class="url-row">
+      <div class="url-bar">
+        <select
+            v-model="tab.request.method"
+            :aria-label="t.Method()"
+            :data-method="tab.request.method"
+        >
+          <option v-for="method in HttpMethods" :key="method">
+            {{ method }}
+          </option>
+        </select
+        >
+        <VariableInput
+            class="grow"
+            :value="tab.request.url"
+            :aria-label="t.Url()"
+            :placeholder="t.UrlPlaceholder()"
+            data-primary-input="true"
+            @change="changeUrl($event, tab)"
+            @keydown.enter.prevent="sendFromUrl($event)"
+        />
+        <RequestTabActions/>
+      </div>
       <button class="primary send-button" @click="send(tab)">
         <Icon :name="tab.running ? 'stop' : 'play'"/>
         {{

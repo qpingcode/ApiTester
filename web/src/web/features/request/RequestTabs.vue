@@ -4,7 +4,6 @@ import {useWorkspaceContext} from '../workspace/context.js';
 import IconButton from '../../components/common/IconButton.vue';
 import Icon from '../../components/common/Icon.vue';
 import RequestTabContextMenu from './RequestTabContextMenu.vue';
-import RequestTabActions from './RequestTabActions.vue';
 import {collectionPath} from '../../../shared/collectionTree.js';
 import type {Tab} from '../workspace/workspaceTypes.js';
 import {ListDropKind, listInsertionIndex} from '../../../shared/listReorder.js';
@@ -43,7 +42,6 @@ const firstVisible = ref(0);
 const menuOpen = ref(false);
 const contextMenu = ref<{item: Tab; x: number; y: number; trigger: HTMLElement}>();
 const dragSession = ref<DocumentTabDragSession>();
-const tabActions = ref<InstanceType<typeof RequestTabActions>>();
 const renamingId = ref('');
 let nameBeforeRename = '';
 const dropTarget = ref<DocumentTabDropTarget>();
@@ -74,8 +72,7 @@ function measure() {
   const styles = getComputedStyle(tabBar.value);
   const tabWidth = parseFloat(styles.getPropertyValue('--request-tab-width'));
   const overflowWidth = parseFloat(styles.getPropertyValue('--request-tabs-overflow-width'));
-  const actionsWidth = (tabActions.value?.$el as HTMLElement | undefined)?.offsetWidth ?? 0;
-  const width = tabBar.value.clientWidth - actionsWidth;
+  const width = tabBar.value.clientWidth;
   const reservedWidth = documents.value.length * tabWidth > width ? overflowWidth : 0;
   capacity.value = Math.max(1, Math.floor((width - reservedWidth) / tabWidth));
   revealActive();
@@ -358,7 +355,6 @@ onBeforeUnmount(() => {
       <IconButton icon="chevron-down" :label="t.HiddenRequests()" aria-haspopup="menu" :aria-expanded="menuOpen"
                   @click="toggleMenu" @keydown.down.prevent="toggleMenu"/>
     </div>
-    <RequestTabActions ref="tabActions"/>
     <div v-if="menuOpen && hiddenDocuments.length" ref="overflowMenu" class="request-tabs-menu" role="menu"
          :aria-label="t.HiddenRequests()" @keydown="navigateMenu">
       <button v-for="document in hiddenDocuments" :key="document.id" role="menuitem" @click="selectHidden(document)">
