@@ -66,6 +66,8 @@
   "Plugin.ApiTester.Binary": "Binary file",
   "Plugin.ApiTester.Basic": "Basic Auth",
   "Plugin.ApiTester.Bearer": "Bearer Token",
+  "Plugin.ApiTester.WindowsAuth": "Windows",
+  "Plugin.ApiTester.WindowsAuthHint": "Signs in as the current Windows user when the server asks for Negotiate or NTLM. Credentials are never sent to a different origin reached through a redirect.",
   "Plugin.ApiTester.ApiKey": "API Key",
   "Plugin.ApiTester.Username": "Username",
   "Plugin.ApiTester.Password": "Password",

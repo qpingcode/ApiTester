@@ -73,6 +73,9 @@ export function importCurl(source: string, id: string, name: string): ApiRequest
     const data: string[] = [];
     let form = false;
     let json = false;
+    // `--negotiate --user :` is how cURL asks for the signed-in Windows user.
+    let integrated = false;
+    let integratedUser = false;
     for (let index = 0; index < args.length; index++) {
         let flag = args[index];
         let inline: string | undefined;
@@ -135,11 +138,19 @@ export function importCurl(source: string, id: string, name: string): ApiRequest
             case '--user': {
                 const credentials = value();
                 const split = credentials.indexOf(':');
+                if (credentials === ':' || credentials === '') {
+                    integratedUser = true;
+                    break;
+                }
                 r.auth.kind = AuthKind.Basic;
                 r.auth.username = split < 0 ? credentials : credentials.slice(0, split);
                 r.auth.password = split < 0 ? '' : credentials.slice(split + 1);
                 break;
             }
+            case '--negotiate':
+            case '--ntlm':
+                integrated = true;
+                break;
             case '-d':
             case '--data':
             case '--data-raw':
@@ -225,6 +236,12 @@ export function importCurl(source: string, id: string, name: string): ApiRequest
     }
     if (r.body.kind === BodyKind.Binary) r.body.contentType = r.headers.find(h => h.name.toLowerCase() === HttpHeader.ContentType)?.value || r.body.contentType;
     if (!explicitMethod && r.body.kind !== BodyKind.None) r.method = HttpMethod.Post;
+    if (integrated) {
+        if (r.auth.kind === AuthKind.Basic) throw new Error('Windows authentication with explicit credentials is unsupported');
+        r.auth.kind = AuthKind.Windows;
+    } else if (integratedUser) {
+        r.auth.kind = AuthKind.Basic;
+    }
     return r;
 }
 
@@ -261,6 +278,9 @@ export function exportCurl(request: ApiRequest): string {
             break;
         case AuthKind.Bearer:
             args.push('--header', shellQuote('Authorization: Bearer ' + r.auth.token));
+            break;
+        case AuthKind.Windows:
+            args.push('--negotiate', '--user', shellQuote(':'));
             break;
         case AuthKind.ApiKey:
             if (r.auth.location === KeyLocation.Header) args.push('--header', shellQuote(r.auth.key + ': ' + r.auth.value));
@@ -314,6 +334,10 @@ function postmanAuth(source: any): ApiRequest['auth'] {
             auth.key = fields.key || '';
             auth.value = fields.value || '';
             auth.location = fields.in === 'query' ? KeyLocation.Query : KeyLocation.Header;
+            break;
+        case 'ntlm':
+            if (fields.username) throw new Error('Unsupported Postman auth: ntlm with explicit credentials');
+            auth.kind = AuthKind.Windows;
             break;
         default:
             throw new Error(`Unsupported Postman auth: ${source.type}`);
@@ -448,6 +472,8 @@ export function exportPostman(collection: Collection, collections: Collection[] 
                 return {type: 'bearer', bearer: fields({token: a.token})};
             case AuthKind.ApiKey:
                 return {type: 'apikey', apikey: fields({key: a.key, value: a.value, in: a.location})};
+            case AuthKind.Windows:
+                return {type: 'ntlm', ntlm: []};
         }
     };
     const events = (s?: RequestScripts) => !s?.enabled ? [] : [{

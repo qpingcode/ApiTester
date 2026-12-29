@@ -27,6 +27,7 @@ const options = computed(() => authOptions.value.filter(([kind]) => !props.colle
       <p v-if="authentication.kind === AuthKind.None" class="muted">
         {{ t.AuthNoneHint() }}
       </p>
+      <p v-if="authentication.kind === AuthKind.Windows" class="muted">{{ t.WindowsAuthHint() }}</p>
       <template v-if="authentication.kind === AuthKind.Basic">
         <label class="auth-field"
         ><span>{{ t.Username() }}</span

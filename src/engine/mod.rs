@@ -3,6 +3,7 @@
 mod body;
 pub mod cookies;
 mod response;
+mod windows_auth;
 
 use crate::error::{AppError, AppResult};
 use crate::model::{
@@ -20,6 +21,7 @@ use std::collections::HashSet;
 use std::time::{Duration, Instant};
 use tokio_util::sync::CancellationToken;
 use url::Url;
+use windows_auth::Handshake;
 
 const MAXIMUM_TIMER_MS: f64 = 2_147_483_647.0;
 const WARNING_CONTENT_TYPE: &str = "contentType";
@@ -237,6 +239,8 @@ struct Prepared {
     method: String,
     headers: Vec<Pair>,
     authentication_headers: HashSet<String>,
+    /// Answer Negotiate / NTLM challenges with the signed-in Windows user.
+    windows_auth: bool,
     body: Option<PreparedBody>,
 }
 
@@ -285,7 +289,8 @@ async fn prepare(state: &mut State) -> AppResult<Prepared> {
         HeaderValue::from_str(&h.value)
             .map_err(|e| AppError::detail(ErrorKind::Configuration, "headers", format!("{e}: {}", h.name)))?;
     }
-    Ok(Prepared { url, method: request.method.clone(), headers, authentication_headers, body })
+    let windows_auth = request.auth.kind == auth_kind::WINDOWS;
+    Ok(Prepared { url, method: request.method.clone(), headers, authentication_headers, windows_auth, body })
 }
 
 fn add_authentication(
@@ -299,6 +304,11 @@ fn add_authentication(
     let auth = &request.auth;
     let (name, value, location) = match auth.kind.as_str() {
         auth_kind::NONE => return Ok(()),
+        // The Authorization header is produced per challenge while the request is exchanged.
+        auth_kind::WINDOWS if has_header(headers, header::AUTHORIZATION) => {
+            return Err(AppError::detail(ErrorKind::Configuration, "auth", "Conflicting authentication"));
+        }
+        auth_kind::WINDOWS => return Ok(()),
         auth_kind::BASIC => {
             let credentials = format!("{}:{}", replace(&auth.username, "auth")?, replace(&auth.password, "auth")?);
             let encoded = base64::engine::general_purpose::STANDARD.encode(credentials);
@@ -341,7 +351,10 @@ fn sent_request(
     sent.url = url.to_string();
     sent.params = params;
     sent.headers = headers.iter().filter(|h| !h.name.eq_ignore_ascii_case(header::CONTENT_LENGTH)).cloned().collect();
-    sent.auth.kind = auth_kind::NONE.into();
+    // Every other kind is already expanded into headers or parameters; Windows credentials cannot be.
+    if sent.auth.kind != auth_kind::WINDOWS {
+        sent.auth.kind = auth_kind::NONE.into();
+    }
     match sent.body.kind.as_str() {
         body_kind::JSON | body_kind::TEXT => sent.body.text = replace(&sent.body.text, "body")?,
         body_kind::BINARY => sent.body.file = replace(&sent.body.file, "body")?,
@@ -365,13 +378,14 @@ fn sent_request(
     Ok(sent)
 }
 
-fn client(settings: &Settings) -> AppResult<reqwest::Client> {
+/// `keep_alive` keeps one connection open between attempts: an NTLM exchange is bound to its connection.
+fn client(settings: &Settings, keep_alive: bool) -> AppResult<reqwest::Client> {
     reqwest::Client::builder()
         .redirect(reqwest::redirect::Policy::none())
         .danger_accept_invalid_certs(!settings.verify_tls)
         .default_headers(reqwest::header::HeaderMap::new())
         .http1_title_case_headers()
-        .pool_max_idle_per_host(0)
+        .pool_max_idle_per_host(usize::from(keep_alive))
         .no_proxy()
         .build()
         .map_err(|e| AppError::detail(ErrorKind::Connection, "", e.to_string()))
@@ -383,11 +397,16 @@ fn is_redirect(status: u16) -> bool {
 
 /// Sends the request, following redirects, and reads the body. Returns bytes and content type.
 async fn exchange(prepared: &mut Prepared, result: &mut RequestResult, settings: &Settings, jar: &Jar) -> AppResult<(Vec<u8>, String)> {
-    let client = client(settings)?;
+    let client = client(settings, prepared.windows_auth)?;
     let mut redirects = 0;
+    let mut handshake = Handshake::new(prepared.windows_auth, &prepared.url);
     let response = loop {
-        let headers = outgoing_headers(prepared, jar);
+        let mut headers = outgoing_headers(prepared, jar);
         result.request_headers = headers.clone();
+        if let Some((sent, recorded)) = handshake.take_authorization() {
+            result.request_headers.push(Pair::new(header::AUTHORIZATION, recorded));
+            headers.push(Pair::new(header::AUTHORIZATION, sent));
+        }
         result.url = Some(prepared.url.to_string());
         let mut builder = client.request(
             reqwest::Method::from_bytes(prepared.method.as_bytes()).map_err(|_| AppError::field(ErrorKind::Configuration, "settings"))?,
@@ -403,6 +422,16 @@ async fn exchange(prepared: &mut Prepared, result: &mut RequestResult, settings:
         let cookies = response.headers().get_all(reqwest::header::SET_COOKIE).iter().filter_map(|v| v.to_str().ok());
         jar.store(cookies, &prepared.url);
         let status = response.status().as_u16();
+        if status == 401 {
+            let challenges = response.headers().get_all(reqwest::header::WWW_AUTHENTICATE).iter().filter_map(|v| v.to_str().ok());
+            if handshake.answer(&prepared.url, challenges)? {
+                // Read the body to the end so the next attempt reuses this connection.
+                read_limited(response).await?;
+                continue;
+            }
+        } else {
+            handshake.reset();
+        }
         let location = response.headers().get(reqwest::header::LOCATION).and_then(|v| v.to_str().ok()).map(str::to_owned);
         let Some(location) = location.filter(|_| settings.follow_redirects && is_redirect(status)) else { break response };
         if redirects >= limits::REDIRECTS {
@@ -431,7 +460,7 @@ fn outgoing_headers(prepared: &Prepared, jar: &Jar) -> Vec<Pair> {
     if !has_header(&headers, header::HOST) {
         headers.push(Pair::new(header::HOST, host_header(&prepared.url)));
     }
-    if !has_header(&headers, header::CONNECTION) {
+    if !prepared.windows_auth && !has_header(&headers, header::CONNECTION) {
         headers.push(Pair::new(header::CONNECTION, "close"));
     }
     if prepared.body.is_none() && [method::POST, method::PUT, method::PATCH].contains(&prepared.method.as_str()) {

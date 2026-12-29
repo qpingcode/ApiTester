@@ -98,7 +98,7 @@ export enum BodyKind {
     Binary = 'binary'
 }
 
-export enum AuthKind { None = 'none', Inherit = 'inherit', Basic = 'basic', Bearer = 'bearer', ApiKey = 'apiKey' }
+export enum AuthKind { None = 'none', Inherit = 'inherit', Basic = 'basic', Bearer = 'bearer', ApiKey = 'apiKey', Windows = 'windows' }
 
 export enum ScriptPhase { Before = 'before', After = 'after' }
 

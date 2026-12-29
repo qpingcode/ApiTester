@@ -133,6 +133,7 @@ export function useWorkspace() {
         [AuthKind.Basic, t.value.Basic()],
         [AuthKind.Bearer, t.value.Bearer()],
         [AuthKind.ApiKey, t.value.ApiKey()],
+        [AuthKind.Windows, t.value.WindowsAuth()],
     ]);
     const bodyOptions = computed(() => [
         [BodyKind.None, t.value.None()],

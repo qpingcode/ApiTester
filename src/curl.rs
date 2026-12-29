@@ -73,6 +73,10 @@ pub fn export_curl(r: &ApiRequest) -> String {
         }
         _ => {}
     }
+    if auth.kind == auth_kind::WINDOWS {
+        // An empty user makes curl use the signed-in Windows user.
+        args.extend(["--negotiate".to_owned(), "--user".into(), shell_quote(":")]);
+    }
     let has_content_type = r.headers.iter().any(|h| h.enabled && h.name.eq_ignore_ascii_case("content-type"));
     let content_type = || {
         let fallback = match r.body.kind.as_str() {
@@ -160,5 +164,12 @@ mod tests {
             "curl --request 'POST' 'https://a.test/x' --header 'X-A: it'\\''s' --header 'Authorization: Bearer t' \
              --header 'Content-Type: application/json' --data-raw '{}' --insecure --max-time '1.5'"
         );
+    }
+
+    #[test]
+    fn exports_windows_authentication_as_negotiate() {
+        let mut request = ApiRequest { method: "GET".into(), url: "https://a.test/x".into(), ..ApiRequest::default() };
+        request.auth.kind = auth_kind::WINDOWS.into();
+        assert_eq!(export_curl(&request), "curl --request 'GET' 'https://a.test/x' --negotiate --user ':' --location");
     }
 }

@@ -29,7 +29,9 @@ pub mod auth_kind {
     pub const BASIC: &str = "basic";
     pub const BEARER: &str = "bearer";
     pub const API_KEY: &str = "apiKey";
-    pub const ALL: [&str; 5] = [NONE, INHERIT, BASIC, BEARER, API_KEY];
+    /// Windows integrated authentication with the signed-in user (Negotiate / NTLM).
+    pub const WINDOWS: &str = "windows";
+    pub const ALL: [&str; 6] = [NONE, INHERIT, BASIC, BEARER, API_KEY, WINDOWS];
 }
 
 pub mod key_location {

@@ -66,6 +66,8 @@
   "Plugin.ApiTester.Binary": "二进制文件",
   "Plugin.ApiTester.Basic": "Basic 认证",
   "Plugin.ApiTester.Bearer": "Bearer 令牌",
+  "Plugin.ApiTester.WindowsAuth": "Windows 集成认证",
+  "Plugin.ApiTester.WindowsAuthHint": "服务器要求 Negotiate 或 NTLM 时，以当前登录的 Windows 用户身份认证。凭据不会发送给重定向到的其他源。",
   "Plugin.ApiTester.ApiKey": "API Key",
   "Plugin.ApiTester.Username": "用户名",
   "Plugin.ApiTester.Password": "密码",

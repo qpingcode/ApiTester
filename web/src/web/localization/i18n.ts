@@ -299,6 +299,8 @@ export const text = {
             defaultValue: 'This request does not send authentication.',
             ...values,
         }),
+    WindowsAuth: () => bus.i18n.t('Plugin.ApiTester.WindowsAuth', {defaultValue: 'Windows'}),
+    WindowsAuthHint: () => bus.i18n.t('Plugin.ApiTester.WindowsAuthHint', {defaultValue: 'Signs in as the current Windows user when the server asks for Negotiate or NTLM. Credentials are never sent to a different origin reached through a redirect.'}),
     Body: (values: Record<string, string | number> = {}) =>
         bus.i18n.t('Plugin.ApiTester.Body', {
             defaultValue: 'Body',
