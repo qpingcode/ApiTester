@@ -7,6 +7,8 @@ import {SidebarMenuKind} from './sidebarMenuTypes.js';
 const props = defineProps<{
   x: number; y: number; trigger: HTMLElement; label: string;
   kind: SidebarMenuKind;
+  /** How many rows the menu acts on. Above one, only Delete is offered. */
+  selectionCount?: number;
 }>();
 const emit = defineEmits<{ close: []; copy: []; delete: []; settings: []; rename: []; run: []; add: []; addCollection: [] }>();
 const t = useText();
@@ -92,7 +94,7 @@ onBeforeUnmount(() => {
   <Teleport to="body">
     <div ref="menu" class="menu-popover sidebar-context-menu" role="menu" :aria-label="label"
          :style="{ left: left + 'px', top: top + 'px' }" @keydown="keydown" @contextmenu.prevent>
-      <template v-if="kind === SidebarMenuKind.Collection">
+      <template v-if="kind === SidebarMenuKind.Collection && !((selectionCount ?? 1) > 1)">
         <button role="menuitem" @click="perform(() => emit('run'))">
           <Icon name="play"/>
           {{ t.RunCollection() }}
@@ -110,17 +112,20 @@ onBeforeUnmount(() => {
           {{ t.CollectionSettings() }}
         </button>
       </template>
-      <button role="menuitem" @click="perform(() => emit('rename'))">
-        <Icon name="edit"/>
-        {{ t.Rename() }}
-      </button>
-      <button role="menuitem" @click="perform(() => emit('copy'))">
-        <Icon name="copy"/>
-        {{ t.Duplicate() }}
-      </button>
-      <button role="menuitem" class="sidebar-context-delete" @click="perform(() => emit('delete'))">
+      <template v-if="!((selectionCount ?? 1) > 1)">
+        <button role="menuitem" @click="perform(() => emit('rename'))">
+          <Icon name="edit"/>
+          {{ t.Rename() }}
+        </button>
+        <button role="menuitem" @click="perform(() => emit('copy'))">
+          <Icon name="copy"/>
+          {{ t.Duplicate() }}
+        </button>
+      </template>
+      <button role="menuitem" class="sidebar-context-delete" :class="{only: (selectionCount ?? 1) > 1}"
+              @click="perform(() => emit('delete'))">
         <Icon name="trash"/>
-        {{ t.Delete() }}
+        {{ (selectionCount ?? 1) > 1 ? t.DeleteSelected({count: selectionCount!}) : t.Delete() }}
       </button>
     </div>
   </Teleport>

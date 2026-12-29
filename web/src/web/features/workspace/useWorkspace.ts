@@ -44,6 +44,10 @@ import {
     type CookieRecord,
 } from '../../../shared/model.js';
 import {collectionSubtreeIds, newCollection, rootCollections} from '../../../shared/collectionTree.js';
+import {deletionPlan, removeItems, restoreItems, type DeletedItems} from '../../../shared/deletedItems.js';
+
+/** How many deletes Ctrl+Z can take back; older ones are forgotten. */
+const MaximumUndoneDeletes = 10;
 import {placeRequest, requestRelocation} from '../../../shared/requestPlacement.js';
 import {placeListItem} from '../../../shared/listReorder.js';
 
@@ -69,6 +73,12 @@ export function useWorkspace() {
     const runnerOpen = ref(false);
     const runnerActive = ref(false);
     const revealRequestId = ref('');
+    /** Rows the sidebar should select and show, set after a delete is undone. */
+    const sidebarSelect = ref<{collectionIds: string[]; requestIds: string[]}>();
+    /** The most recent deletes, newest last. Kept for this session only. */
+    const deletedStack: DeletedItems[] = [];
+    /** A row the sidebar should put into inline rename, set right after the row is created. */
+    const sidebarRename = ref<{kind: 'collection' | 'request'; id: string}>();
     const collectionId = ref('');
     const search = ref('');
     const sidebarSearchVisible = ref(false);
@@ -249,20 +259,24 @@ export function useWorkspace() {
         {deep: true, flush: 'sync'},
     );
 
-    async function addCollection(parent?: Collection) {
-        const value = await name(t.value.NewCollection());
-        if (value) {
-            const id = uid();
-            await mutate(() =>
-                workspace.value.collections.push(newCollection(id, value, parent?.id)),
-            );
-            collectionId.value = id;
-        }
+    async function insertCollection(parent?: Collection): Promise<Collection> {
+        const created = newCollection(uid(), t.value.NewCollection(), parent?.id);
+        await mutate(() => workspace.value.collections.push(created));
+        // Read it back: the stored collection is the reactive one that later edits must change.
+        return workspace.value.collections.find(candidate => candidate.id === created.id)!;
     }
 
-    async function renameCollection(owner: Collection) {
-        const value = await name(owner.name);
-        if (value) await mutate(() => (owner.name = value));
+    /** Adds a collection under a default name and lets the user type the real one in the tree. */
+    async function addCollection(parent?: Collection) {
+        const created = await insertCollection(parent);
+        collectionId.value = created.id;
+        sidebarRename.value = {kind: 'collection', id: created.id};
+    }
+
+    async function renameCollection(owner: Collection, value: string) {
+        const name = value.trim();
+        if (!name || name === owner.name) return;
+        await mutate(() => (owner.name = name));
     }
 
     async function duplicateCollection(owner: Collection) {
@@ -282,32 +296,68 @@ export function useWorkspace() {
         collectionId.value = copiedIds.get(owner.id)!;
     }
 
-    async function deleteCollection(owner: Collection) {
-        const subtreeIds = collectionSubtreeIds(workspace.value.collections, owner.id);
-        const requestCount = workspace.value.collections
-            .filter(candidate => subtreeIds.has(candidate.id))
-            .reduce((total, candidate) => total + candidate.requests.length, 0);
-        if (
-            !(await confirm(() =>
-                t.value.DeleteCollection({count: requestCount}),
-            ))
-        )
-            return;
+    /**
+     * Deletes collections (with everything inside them) and requests in one step, after one
+     * confirmation. The step can be taken back with `undoDelete`.
+     */
+    async function deleteItems(chosenCollectionIds: string[], chosenRequestIds: string[]) {
+        const collections = workspace.value.collections;
+        const plan = deletionPlan(collections, chosenCollectionIds, chosenRequestIds);
+        if (!plan.chosen) return;
+        const onlyRequestId = plan.collectionIds.size ? undefined : plan.requestIds.size === 1 ? [...plan.requestIds][0] : undefined;
+        const onlyRequest = onlyRequestId
+            ? tabs.value.find(item => item.request.id === onlyRequestId)?.request
+                ?? collections.flatMap(owner => owner.requests).find(request => request.id === onlyRequestId)
+            : undefined;
+        const message = onlyRequest
+            ? () => t.value.DeleteItem({name: onlyRequest.name})
+            : plan.chosen === 1
+                ? () => t.value.DeleteCollection({count: plan.requestTotal})
+                : () => t.value.DeleteSelection({count: plan.chosen, requests: plan.requestTotal});
+        if (!(await confirm(message))) return;
         for (const item of [...tabs.value].filter(
-            (item) => subtreeIds.has(item.collectionId),
+            item => plan.collectionIds.has(item.collectionId) || plan.requestIds.has(item.request.id),
         ))
             if (!(await closeTab(item))) return;
-        await mutate(
-            () =>
-                (workspace.value.collections = workspace.value.collections.filter(
-                    (item) => !subtreeIds.has(item.id),
-                )),
-        );
-        if (subtreeIds.has(collectionId.value)) {
-            collectionId.value = workspace.value.collections.some(item => item.id === owner.parentId)
-                ? owner.parentId!
+        const selectedParentId = collections.find(owner => owner.id === collectionId.value)?.parentId;
+        let deleted: DeletedItems | undefined;
+        await mutate(() => {
+            const removal = removeItems(workspace.value.collections, plan);
+            workspace.value.collections = removal.remaining;
+            deleted = removal.deleted;
+        });
+        if (deleted) {
+            deletedStack.push(deleted);
+            if (deletedStack.length > MaximumUndoneDeletes) deletedStack.shift();
+        }
+        if (plan.collectionIds.has(collectionId.value)) {
+            collectionId.value = workspace.value.collections.some(item => item.id === selectedParentId)
+                ? selectedParentId!
                 : '';
         }
+    }
+
+    /** Puts back what the most recent delete removed. False when there is nothing to take back. */
+    async function undoDelete(): Promise<boolean> {
+        const deleted = deletedStack.pop();
+        if (!deleted) return false;
+        let restored: {collectionIds: string[]; requestIds: string[]} | undefined;
+        try {
+            await mutate(() => {
+                const result = restoreItems(workspace.value.collections, deleted);
+                workspace.value.collections = result.collections;
+                restored = {collectionIds: result.collectionIds, requestIds: result.requestIds};
+            });
+        } catch (error) {
+            deletedStack.push(deleted);
+            throw error;
+        }
+        sidebarSelect.value = restored;
+        return true;
+    }
+
+    async function deleteCollection(owner: Collection) {
+        await deleteItems([owner.id], []);
     }
 
     function ownerCollection(id: string | undefined) {
@@ -335,15 +385,11 @@ export function useWorkspace() {
             ?? collection.value
             ?? ownerCollection(tab.value?.collectionId)
             ?? rootCollections(workspace.value.collections)[0];
-        if (!target) {
-            await addCollection();
-            target = collection.value;
-        }
-        if (!target) return;
+        target ??= await insertCollection();
         const request = newRequest(uid(), t.value.NewRequest());
         await mutate(() => target.requests.push(request));
         open(request, target.id);
-        revealRequestId.value = request.id;
+        sidebarRename.value = {kind: 'request', id: request.id};
     }
 
     async function duplicateRequest(request: ApiRequest, owner: Collection) {
@@ -470,17 +516,7 @@ export function useWorkspace() {
     }
 
     async function deleteRequest(item: Tab) {
-        if (
-            !(await confirm(() => t.value.DeleteItem({name: item.request.name}))) ||
-            !(await closeTab(item))
-        )
-            return;
-        await mutate(() => {
-            for (const owner of workspace.value.collections)
-                owner.requests = owner.requests.filter(
-                    (request) => request.id !== item.request.id,
-                );
-        });
+        await deleteItems([], [item.request.id]);
     }
 
     function reorderDocumentTab(tabId: string, targetIndex: number) {
@@ -781,6 +817,10 @@ export function useWorkspace() {
         runnerOpen,
         runnerActive,
         revealRequestId,
+        sidebarRename,
+        sidebarSelect,
+        deleteItems,
+        undoDelete,
         collectionId,
         search,
         sidebarSearchVisible,

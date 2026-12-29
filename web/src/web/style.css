@@ -685,6 +685,34 @@ dialog.workspace-tools-dialog {
     background: var(--surface);
 }
 
+/* Rows chosen with Ctrl or Shift click. Shift+click must not select page text instead. */
+.collection-tree {
+    user-select: none;
+}
+
+.collection-heading.multi-selected,
+.request-row.multi-selected {
+    background: color-mix(in srgb, var(--accent) 22%, transparent);
+}
+
+.sidebar-context-menu > .sidebar-context-delete.only {
+    border-top: 0;
+    margin-top: 0;
+}
+
+/* A tree row being renamed: the name becomes a text box that takes the rest of the row. */
+.sidebar-rename {
+    display: flex;
+    align-items: center;
+}
+
+.sidebar-rename-input {
+    user-select: text;
+    flex: 1;
+    min-width: 0;
+    padding: 3px 6px;
+}
+
 .request-branches {
     position: relative;
     --tree-child-indent: calc(var(--tree-indent) + var(--tree-nested-collection-offset));

@@ -119,6 +119,8 @@
   "Plugin.ApiTester.UnsavedChanges": "未保存的修改",
   "Plugin.ApiTester.DeleteCollection": "删除此集合及其中 {{count}} 个请求？",
   "Plugin.ApiTester.DeleteItem": "删除 {{name}}？",
+  "Plugin.ApiTester.DeleteSelection": "删除选中的 {{count}} 项（共 {{requests}} 个请求）？",
+  "Plugin.ApiTester.DeleteSelected": "删除 {{count}} 项",
   "Plugin.ApiTester.ReplaceParams": "修改 URL 将移除禁用参数，是否继续？",
   "Plugin.ApiTester.NamePrompt": "请输入名称",
   "Plugin.ApiTester.SaveTarget": "请选择保存此请求的集合",

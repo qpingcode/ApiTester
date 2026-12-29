@@ -6,6 +6,7 @@ import {childCollections, collectionMatchesSearch, collectionSubtreeRequests} fr
 import {RequestDropKind} from '../../../shared/requestPlacement.js';
 import {useText} from '../../localization/locale.js';
 import Icon from '../../components/common/Icon.vue';
+import {collectionKey, requestKey} from './sidebarSelection.js';
 
 defineOptions({name: 'SidebarCollectionNode'});
 
@@ -21,16 +22,20 @@ const props = defineProps<{
   dropRequestId: string;
   dropKind: RequestDropKind | '';
   renamingRequestId: string;
+  renamingCollectionId: string;
+  /** Rows chosen with Ctrl or Shift click, by selection key. */
+  selectedKeys: Set<string>;
 }>();
 const emit = defineEmits<{
   toggle: [id: string];
-  select: [id: string];
-  openRequest: [request: ApiRequest, owner: Collection];
+  select: [id: string, event: MouseEvent];
+  openRequest: [request: ApiRequest, owner: Collection, event: MouseEvent];
   collectionMenu: [event: MouseEvent | KeyboardEvent, owner: Collection];
   requestMenu: [event: MouseEvent | KeyboardEvent, request: ApiRequest, owner: Collection];
   requestDragStart: [event: PointerEvent, request: ApiRequest, owner: Collection];
   requestRename: [request: ApiRequest];
   requestRenameDone: [request: ApiRequest, value: string | null];
+  collectionRenameDone: [owner: Collection, value: string | null];
 }>();
 
 function inputValue(event: Event): string {
@@ -53,6 +58,7 @@ const SidebarMethodAbbreviations: Readonly<Record<string, string | undefined>> =
 function requestRowClass(request: ApiRequest) {
   return {
     selected: props.activeRequestId === request.id,
+    'multi-selected': props.selectedKeys.has(requestKey(request.id)),
     dragging: props.dragRequestId === request.id,
     'drop-before': props.dropRequestId === request.id && props.dropKind === RequestDropKind.Before,
     'drop-after': props.dropRequestId === request.id && props.dropKind === RequestDropKind.After,
@@ -63,7 +69,7 @@ function requestRowClass(request: ApiRequest) {
 <template>
   <div class="collection">
     <div class="collection-heading" :data-collection-id="owner.id"
-         :class="{selected: owner.id === selectedCollectionId, 'drop-into': dropCollectionId === owner.id && dropKind === RequestDropKind.Into}"
+         :class="{selected: owner.id === selectedCollectionId, 'multi-selected': selectedKeys.has(collectionKey(owner.id)), 'drop-into': dropCollectionId === owner.id && dropKind === RequestDropKind.Into}"
          @contextmenu="emit('collectionMenu', $event, owner)"
          @keydown="emit('collectionMenu', $event, owner)">
       <button class="collection-toggle" type="button" :aria-expanded="open"
@@ -71,7 +77,15 @@ function requestRowClass(request: ApiRequest) {
               @click="emit('toggle', owner.id)">
         <Icon :name="open ? 'chevron-down' : 'chevron-right'"/>
       </button>
-      <button class="collection-title" type="button" @click="emit('select', owner.id)">
+      <div v-if="renamingCollectionId === owner.id" class="collection-title sidebar-rename">
+        <Icon name="folder"/>
+        <input class="sidebar-rename-input" :value="owner.name" :aria-label="t.Rename()"
+               @pointerdown.stop @keydown.stop
+               @keydown.enter.prevent="emit('collectionRenameDone', owner, inputValue($event))"
+               @keydown.esc.prevent="emit('collectionRenameDone', owner, null)"
+               @blur="emit('collectionRenameDone', owner, inputValue($event))"/>
+      </div>
+      <button v-else class="collection-title" type="button" @click="emit('select', owner.id, $event)">
         <Icon name="folder"/>
         <span>{{ owner.name }}</span><span class="muted">{{ requestCount }}</span>
       </button>
@@ -86,11 +100,14 @@ function requestRowClass(request: ApiRequest) {
                              :drop-request-id="dropRequestId"
                              :drop-kind="dropKind"
                              :renaming-request-id="renamingRequestId"
+                             :renaming-collection-id="renamingCollectionId"
+                             :selected-keys="selectedKeys"
                              @request-rename="emit('requestRename', $event)"
                              @request-rename-done="(request, value) => emit('requestRenameDone', request, value)"
+                             @collection-rename-done="(owner, value) => emit('collectionRenameDone', owner, value)"
                              @toggle="emit('toggle', $event)"
-                             @select="emit('select', $event)"
-                             @open-request="(request, owner) => emit('openRequest', request, owner)"
+                             @select="(id, event) => emit('select', id, event)"
+                             @open-request="(request, owner, event) => emit('openRequest', request, owner, event)"
                              @collection-menu="(event, owner) => emit('collectionMenu', event, owner)"
                              @request-menu="(event, request, owner) => emit('requestMenu', event, request, owner)"
                              @request-drag-start="(event, request, owner) => emit('requestDragStart', event, request, owner)"/>
@@ -109,7 +126,7 @@ function requestRowClass(request: ApiRequest) {
                  @keydown.esc.prevent="emit('requestRenameDone', request, null)"
                  @blur="emit('requestRenameDone', request, inputValue($event))"/>
         </div>
-        <button v-else class="request-title" :data-request-id="request.id" @click="emit('openRequest', request, owner)"
+        <button v-else class="request-title" :data-request-id="request.id" @click="emit('openRequest', request, owner, $event)"
                 @dblclick="emit('requestRename', request)">
           <span class="method-label" :data-method="request.method" :title="request.method"
                 :aria-label="request.method">{{ SidebarMethodAbbreviations[request.method] ?? request.method }}</span>

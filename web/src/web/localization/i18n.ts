@@ -644,6 +644,8 @@ export const text = {
             defaultValue: 'Delete this collection and its {{count}} requests?',
             ...values,
         }),
+    DeleteSelection: (values: {count: number; requests: number}) => bus.i18n.t('Plugin.ApiTester.DeleteSelection', {defaultValue: 'Delete the {{count}} selected items ({{requests}} requests in total)?', ...values}),
+    DeleteSelected: (values: {count: number}) => bus.i18n.t('Plugin.ApiTester.DeleteSelected', {defaultValue: 'Delete {{count}} items', ...values}),
     DeleteItem: (values: Record<string, string | number> = {}) =>
         bus.i18n.t('Plugin.ApiTester.DeleteItem', {
             defaultValue: 'Delete {{name}}?',

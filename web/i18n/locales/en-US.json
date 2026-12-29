@@ -119,6 +119,8 @@
   "Plugin.ApiTester.UnsavedChanges": "Unsaved changes",
   "Plugin.ApiTester.DeleteCollection": "Delete this collection and its {{count}} requests?",
   "Plugin.ApiTester.DeleteItem": "Delete {{name}}?",
+  "Plugin.ApiTester.DeleteSelection": "Delete the {{count}} selected items ({{requests}} requests in total)?",
+  "Plugin.ApiTester.DeleteSelected": "Delete {{count}} items",
   "Plugin.ApiTester.ReplaceParams": "Editing the URL will remove disabled parameters. Continue?",
   "Plugin.ApiTester.NamePrompt": "Enter a name",
   "Plugin.ApiTester.SaveTarget": "Choose a collection to save this request",

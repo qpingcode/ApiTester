@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import {computed, nextTick, onBeforeUnmount, ref, watch} from 'vue';
+import {computed, nextTick, onBeforeUnmount, onMounted, ref, watch} from 'vue';
 import SidebarContextMenu from './SidebarContextMenu.vue';
 import {SidebarMenuKind} from './sidebarMenuTypes.js';
 import {useWorkspaceContext} from '../workspace/context.js';
@@ -11,53 +11,71 @@ import {requestDragScrollDelta} from './requestDragScroll.js';
 import Icon from '../../components/common/Icon.vue';
 import type {ApiRequest, Collection} from '../../../shared/model.js';
 import {collectionMatchesSearch, rootCollections} from '../../../shared/collectionTree.js';
+import {collectionKey, keyRange, requestKey, splitKeys} from './sidebarSelection.js';
 
 const RequestDragThresholdPx = 12;
 const RequestDragButton = 0;
+// On a focused tree row, as in a file manager: F2 renames it and Delete removes it.
 const RenameKey = 'F2';
+const DeleteKey = 'Delete';
+const UndoKey = 'z';
 
-/** F2 on a focused tree row renames it, as in a file manager. */
-function isRenameKey(event: MouseEvent | KeyboardEvent): boolean {
-  return event instanceof KeyboardEvent && event.key === RenameKey
+function isPlainKey(event: MouseEvent | KeyboardEvent, key: string): boolean {
+  return event instanceof KeyboardEvent && event.key === key
       && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
 }
 
 const settingsCollection = ref<Collection>();
-const requestMenu = ref<{ request: ApiRequest; owner: Collection; x: number; y: number; trigger: HTMLElement }>();
-const collectionMenu = ref<{ owner: Collection; x: number; y: number; trigger: HTMLElement }>();
+/** `count` is how many rows the menu acts on: the whole selection when the row belongs to it. */
+const requestMenu = ref<{ request: ApiRequest; owner: Collection; x: number; y: number; trigger: HTMLElement; count: number }>();
+const collectionMenu = ref<{ owner: Collection; x: number; y: number; trigger: HTMLElement; count: number }>();
 
 function showCollectionMenu(event: MouseEvent | KeyboardEvent, owner: Collection) {
-  if (isRenameKey(event)) {
+  const key = collectionKey(owner.id);
+  if (isPlainKey(event, RenameKey)) {
     event.preventDefault();
-    void renameCollection(owner).catch(console.error);
+    void startCollectionRename(owner);
+    return;
+  }
+  if (isPlainKey(event, DeleteKey)) {
+    event.preventDefault();
+    void deleteRows(key).catch(console.error);
     return;
   }
   if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
   event.preventDefault();
+  keepOrChoose(key);
   const trigger = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('.collection-title')!;
   const bounds = trigger.getBoundingClientRect();
   requestMenu.value = undefined;
   collectionMenu.value = {
-    owner, trigger,
+    owner, trigger, count: targetKeys(key).length,
     x: event instanceof MouseEvent ? event.clientX : bounds.left,
     y: event instanceof MouseEvent ? event.clientY : bounds.bottom
   };
 }
 
 function showRequestMenu(event: MouseEvent | KeyboardEvent, request: ApiRequest, owner: Collection) {
-  if (isRenameKey(event)) {
+  const key = requestKey(request.id);
+  if (isPlainKey(event, RenameKey)) {
     event.preventDefault();
     void startRequestRename(request);
     return;
   }
+  if (isPlainKey(event, DeleteKey)) {
+    event.preventDefault();
+    void deleteRows(key).catch(console.error);
+    return;
+  }
   if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
   event.preventDefault();
+  keepOrChoose(key);
   const row = event.currentTarget as HTMLElement;
   const trigger = row.querySelector<HTMLElement>('.request-title')!;
   const bounds = trigger.getBoundingClientRect();
   collectionMenu.value = undefined;
   requestMenu.value = {
-    request, owner, trigger,
+    request, owner, trigger, count: targetKeys(key).length,
     x: event instanceof MouseEvent ? event.clientX : bounds.left,
     y: event instanceof MouseEvent ? event.clientY : bounds.bottom
   };
@@ -67,7 +85,6 @@ const {
   t,
   workspace,
   expandedCollectionIds,
-  tabs,
   active,
   collectionId,
   search,
@@ -76,18 +93,21 @@ const {
   createRequest,
   renameCollection,
   duplicateCollection,
-  deleteCollection,
   open,
   duplicateRequest,
   renameRequest,
-  deleteRequest,
+  deleteItems,
+  undoDelete,
   relocateRequest,
   openRunner,
   selectCollection,
   revealRequestId,
+  sidebarRename,
+  sidebarSelect,
 } = useWorkspaceContext();
 const expanded = expandedCollectionIds;
 const renamingRequestId = ref('');
+const renamingCollectionId = ref('');
 const searchInput = ref<HTMLInputElement | null>(null);
 
 // Hiding the box also clears the filter, so the tree is never filtered by text the user cannot see.
@@ -101,18 +121,44 @@ async function toggleSearch() {
   searchInput.value?.focus();
 }
 
-async function startRequestRename(request: ApiRequest) {
-  renamingRequestId.value = request.id;
+/** Focuses the tree's rename box, with the current name selected so typing replaces it. */
+async function focusRenameInput() {
   await nextTick();
   const input = treeElement.value?.querySelector<HTMLInputElement>('.sidebar-rename-input');
   input?.focus();
   input?.select();
 }
 
+/** Whether a rename is ending by Enter or Escape; a click elsewhere has already moved the focus away. */
+function renameEndsByKeyboard(): boolean {
+  return Boolean(document.activeElement?.classList.contains('sidebar-rename-input'));
+}
+
+async function startRequestRename(request: ApiRequest) {
+  renamingCollectionId.value = '';
+  renamingRequestId.value = request.id;
+  await focusRenameInput();
+}
+
+async function startCollectionRename(owner: Collection) {
+  renamingRequestId.value = '';
+  renamingCollectionId.value = owner.id;
+  await focusRenameInput();
+}
+
+function finishCollectionRename(owner: Collection, value: string | null) {
+  if (renamingCollectionId.value !== owner.id) return;
+  const byKeyboard = renameEndsByKeyboard();
+  renamingCollectionId.value = '';
+  if (value !== null) void renameCollection(owner, value).catch(console.error);
+  // Put the focus back on the row, so the keyboard keeps working there.
+  if (byKeyboard) void nextTick(() => treeElement.value
+      ?.querySelector<HTMLElement>(`.collection-heading[data-collection-id="${CSS.escape(owner.id)}"] .collection-title`)?.focus());
+}
+
 function finishRequestRename(request: ApiRequest, value: string | null) {
   if (renamingRequestId.value !== request.id) return;
-  // Enter and Escape leave the focus in the box; a click elsewhere has already moved it.
-  const byKeyboard = Boolean(document.activeElement?.classList.contains('sidebar-rename-input'));
+  const byKeyboard = renameEndsByKeyboard();
   renamingRequestId.value = '';
   if (value !== null) void renameRequest(request, value).catch(console.error);
   // Put the focus back on the row, so the keyboard keeps working there.
@@ -176,17 +222,107 @@ function toggleCollection(id: string) {
   expanded.value = next;
 }
 
-function requestTab(request: ApiRequest, owner: Collection) {
-  return (
-      tabs.value.find((item) => item.request.id === request.id) || {
-        request,
-        collectionId: owner.id,
-        baseline: JSON.stringify(request),
-        runId: '',
-        running: false,
-      }
-  );
+/**
+ * Rows chosen in the tree, by selection key. A plain click chooses one row; Ctrl+click adds or
+ * removes a row and Shift+click takes everything from the last chosen row to the clicked one.
+ */
+const selectedKeys = ref(new Set<string>());
+let anchorKey = '';
+
+/** The keys of the rows as they are shown now, top to bottom. */
+function shownKeys(): string[] {
+  return Array.from(treeElement.value?.querySelectorAll<HTMLElement>('.collection-heading, .request-row') ?? [])
+      .map(row => row.classList.contains('request-row')
+          ? requestKey(row.dataset.requestId ?? '')
+          : collectionKey(row.dataset.collectionId ?? ''));
 }
+
+/** The chosen rows that still exist. */
+function liveSelection(): Set<string> {
+  const live = new Set<string>();
+  for (const owner of workspace.value.collections) {
+    live.add(collectionKey(owner.id));
+    for (const request of owner.requests) live.add(requestKey(request.id));
+  }
+  return new Set([...selectedKeys.value].filter(key => live.has(key)));
+}
+
+/** Applies a click to the selection. True for Ctrl and Shift clicks, which only choose rows. */
+function chooseRow(event: MouseEvent, key: string): boolean {
+  const adding = event.ctrlKey || event.metaKey;
+  if (event.shiftKey && anchorKey) {
+    const range = keyRange(shownKeys(), anchorKey, key);
+    selectedKeys.value = new Set(adding ? [...selectedKeys.value, ...range] : range);
+    return true;
+  }
+  if (adding) {
+    const next = new Set(selectedKeys.value);
+    next.has(key) ? next.delete(key) : next.add(key);
+    selectedKeys.value = next;
+    anchorKey = key;
+    return true;
+  }
+  selectedKeys.value = new Set([key]);
+  anchorKey = key;
+  return false;
+}
+
+/** Opening a menu on a row outside the selection chooses that row alone, as in a file manager. */
+function keepOrChoose(key: string) {
+  if (liveSelection().has(key)) return;
+  selectedKeys.value = new Set([key]);
+  anchorKey = key;
+}
+
+/** What an action on a row applies to: the whole selection when the row is part of it, else that row. */
+function targetKeys(key: string): string[] {
+  const live = liveSelection();
+  return live.has(key) && live.size > 1 ? [...live] : [key];
+}
+
+function clickCollection(id: string, event: MouseEvent) {
+  if (!chooseRow(event, collectionKey(id))) selectCollectionNode(id);
+}
+
+function clickRequest(request: ApiRequest, owner: Collection, event: MouseEvent) {
+  if (!chooseRow(event, requestKey(request.id))) open(request, owner.id);
+}
+
+async function deleteRows(key: string) {
+  const {collectionIds, requestIds} = splitKeys(targetKeys(key));
+  await deleteItems(collectionIds, requestIds);
+  selectedKeys.value = liveSelection();
+}
+
+/** Ctrl+Z takes back the last delete, unless the keys are being typed into a text box or a dialog is open. */
+function onUndoKey(event: KeyboardEvent) {
+  if (!(event.ctrlKey || event.metaKey) || event.shiftKey || event.altKey || event.key.toLowerCase() !== UndoKey) return;
+  const target = event.target instanceof Element ? event.target : null;
+  if (target?.closest('input, textarea, select, [contenteditable]') || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  void undoDelete().catch(console.error);
+}
+
+onMounted(() => document.addEventListener('keydown', onUndoKey));
+onBeforeUnmount(() => document.removeEventListener('keydown', onUndoKey));
+
+// What an undo brought back is chosen and scrolled into view, so it is clear what returned.
+watch(sidebarSelect, async restored => {
+  if (!restored) return;
+  sidebarSelect.value = undefined;
+  // A filter could hide the restored rows.
+  search.value = '';
+  const collections = workspace.value.collections;
+  for (const id of restored.collectionIds) expandWithAncestors(collections.find(owner => owner.id === id)?.parentId);
+  for (const id of restored.requestIds) {
+    expandWithAncestors(collections.find(owner => owner.requests.some(request => request.id === id))?.id);
+  }
+  const keys = [...restored.collectionIds.map(collectionKey), ...restored.requestIds.map(requestKey)];
+  selectedKeys.value = new Set(keys);
+  anchorKey = keys[0] ?? '';
+  await nextTick();
+  treeElement.value?.querySelector('.multi-selected')?.scrollIntoView({block: 'nearest'});
+});
 
 watch(revealRequestId, async id => {
   if (!id) return;
@@ -195,6 +331,28 @@ watch(revealRequestId, async id => {
   await nextTick();
   document.querySelector<HTMLElement>(`[data-request-id="${CSS.escape(id)}"]`)?.scrollIntoView({block: 'nearest'});
   revealRequestId.value = '';
+});
+
+// A row that was just created goes straight into rename, so its name can be typed in place.
+watch(sidebarRename, async target => {
+  if (!target) return;
+  sidebarRename.value = undefined;
+  // A filter could hide the new row, and a hidden row cannot be renamed.
+  search.value = '';
+  const collections = workspace.value.collections;
+  if (target.kind === 'collection') {
+    const owner = collections.find(item => item.id === target.id);
+    if (!owner) return;
+    expandWithAncestors(owner.parentId);
+    await startCollectionRename(owner);
+  } else {
+    const owner = collections.find(item => item.requests.some(request => request.id === target.id));
+    const request = owner?.requests.find(item => item.id === target.id);
+    if (!owner || !request) return;
+    expandWithAncestors(owner.id);
+    await startRequestRename(request);
+  }
+  treeElement.value?.querySelector('.sidebar-rename-input')?.scrollIntoView({block: 'nearest'});
 });
 
 function suppressNextClick() {
@@ -359,11 +517,14 @@ onBeforeUnmount(endRequestDrag);
                              :drop-request-id="dropTarget?.requestId ?? ''"
                              :drop-kind="dropTarget?.kind ?? ''"
                              :renaming-request-id="renamingRequestId"
+                             :renaming-collection-id="renamingCollectionId"
+                             :selected-keys="selectedKeys"
                              @request-rename="startRequestRename"
                              @request-rename-done="finishRequestRename"
+                             @collection-rename-done="finishCollectionRename"
                              @toggle="toggleCollection"
-                             @select="selectCollectionNode"
-                             @open-request="(request, owner) => open(request, owner.id)"
+                             @select="clickCollection"
+                             @open-request="clickRequest"
                              @collection-menu="showCollectionMenu"
                              @request-menu="showRequestMenu"
                              @request-drag-start="startRequestDrag"/>
@@ -374,21 +535,21 @@ onBeforeUnmount(endRequestDrag);
   <SidebarContextMenu v-if="requestMenu" :kind="SidebarMenuKind.Request"
                       :key="requestMenu.request.id + ':' + requestMenu.x + ':' + requestMenu.y"
                       :x="requestMenu.x" :y="requestMenu.y" :trigger="requestMenu.trigger"
-                      :label="requestMenu.request.name"
+                      :label="requestMenu.request.name" :selection-count="requestMenu.count"
                       @close="requestMenu = undefined"
                       @rename="startRequestRename(requestMenu.request)"
                       @copy="duplicateRequest(requestMenu.request, requestMenu.owner)"
-                      @delete="deleteRequest(requestTab(requestMenu.request, requestMenu.owner))"/>
+                      @delete="deleteRows(requestKey(requestMenu.request.id))"/>
   <SidebarContextMenu v-if="collectionMenu" :kind="SidebarMenuKind.Collection"
                       :key="collectionMenu.owner.id + ':' + collectionMenu.x + ':' + collectionMenu.y"
                       :x="collectionMenu.x" :y="collectionMenu.y" :trigger="collectionMenu.trigger"
-                      :label="collectionMenu.owner.name"
+                      :label="collectionMenu.owner.name" :selection-count="collectionMenu.count"
                       @close="collectionMenu = undefined"
                       @run="openRunner(collectionMenu.owner)"
                       @add="createRequest(collectionMenu.owner)"
                       @add-collection="addCollection(collectionMenu.owner)"
                       @settings="settingsCollection = collectionMenu.owner"
-                      @rename="renameCollection(collectionMenu.owner)"
+                      @rename="startCollectionRename(collectionMenu.owner)"
                       @copy="duplicateCollection(collectionMenu.owner)"
-                      @delete="deleteCollection(collectionMenu.owner)"/>
+                      @delete="deleteRows(collectionKey(collectionMenu.owner.id))"/>
 </template>
