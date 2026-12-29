@@ -15,6 +15,10 @@ watch(modal, async (value) => {
   if (value) {
     await nextTick();
     modalElement.value?.showModal();
+    // A name prompt is for typing: start in the box with the old name selected, not on the close button.
+    const nameInput = modalElement.value?.querySelector<HTMLInputElement>('.dialog-content > input');
+    nameInput?.focus();
+    nameInput?.select();
   }
 });
 </script>

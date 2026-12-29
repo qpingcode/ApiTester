@@ -14,12 +14,24 @@ import {collectionMatchesSearch, rootCollections} from '../../../shared/collecti
 
 const RequestDragThresholdPx = 12;
 const RequestDragButton = 0;
+const RenameKey = 'F2';
+
+/** F2 on a focused tree row renames it, as in a file manager. */
+function isRenameKey(event: MouseEvent | KeyboardEvent): boolean {
+  return event instanceof KeyboardEvent && event.key === RenameKey
+      && !event.shiftKey && !event.ctrlKey && !event.altKey && !event.metaKey;
+}
 
 const settingsCollection = ref<Collection>();
 const requestMenu = ref<{ request: ApiRequest; owner: Collection; x: number; y: number; trigger: HTMLElement }>();
 const collectionMenu = ref<{ owner: Collection; x: number; y: number; trigger: HTMLElement }>();
 
 function showCollectionMenu(event: MouseEvent | KeyboardEvent, owner: Collection) {
+  if (isRenameKey(event)) {
+    event.preventDefault();
+    void renameCollection(owner).catch(console.error);
+    return;
+  }
   if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
   event.preventDefault();
   const trigger = (event.currentTarget as HTMLElement).querySelector<HTMLElement>('.collection-title')!;
@@ -33,6 +45,11 @@ function showCollectionMenu(event: MouseEvent | KeyboardEvent, owner: Collection
 }
 
 function showRequestMenu(event: MouseEvent | KeyboardEvent, request: ApiRequest, owner: Collection) {
+  if (isRenameKey(event)) {
+    event.preventDefault();
+    void startRequestRename(request);
+    return;
+  }
   if (event instanceof KeyboardEvent && event.key !== 'ContextMenu' && !(event.shiftKey && event.key === 'F10')) return;
   event.preventDefault();
   const row = event.currentTarget as HTMLElement;
@@ -94,8 +111,13 @@ async function startRequestRename(request: ApiRequest) {
 
 function finishRequestRename(request: ApiRequest, value: string | null) {
   if (renamingRequestId.value !== request.id) return;
+  // Enter and Escape leave the focus in the box; a click elsewhere has already moved it.
+  const byKeyboard = Boolean(document.activeElement?.classList.contains('sidebar-rename-input'));
   renamingRequestId.value = '';
   if (value !== null) void renameRequest(request, value).catch(console.error);
+  // Put the focus back on the row, so the keyboard keeps working there.
+  if (byKeyboard) void nextTick(() => treeElement.value
+      ?.querySelector<HTMLElement>(`.request-title[data-request-id="${CSS.escape(request.id)}"]`)?.focus());
 }
 
 type RequestDropTarget = {collectionId: string; requestId?: string; kind: RequestDropKind};
