@@ -8,7 +8,7 @@ const {t, tab, BodyKind, bodyOptions, formatBody, pickBinary} =
     useWorkspaceContext();
 </script>
 <template>
-  <div v-if="tab" class="config-content">
+  <div v-if="tab" class="config-content body-editor">
     <div class="row">
       <select v-model="tab.request.body.kind" :aria-label="t.Body()">
         <option v-for="[kind, label] in bodyOptions" :key="kind" :value="kind">

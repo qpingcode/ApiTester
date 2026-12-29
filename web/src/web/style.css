@@ -1074,6 +1074,37 @@ dialog.workspace-tools-dialog {
     scrollbar-gutter: stable;
 }
 
+/* The text body always fits the panel: dragging the request/response divider makes it taller
+   or shorter, and only the text itself scrolls. Other body kinds keep the panel's own scrolling. */
+.request-pane .config-panel:has(> .body-editor) {
+    display: flex;
+    flex-direction: column;
+}
+
+.request-pane .body-editor {
+    flex: 1 0 auto;
+}
+
+.request-pane .config-panel:has(> .body-editor > .variable-input) {
+    overflow: hidden;
+}
+
+.request-pane .body-editor:has(> .variable-input),
+.request-pane .body-editor > .variable-input,
+.request-pane .body-editor > .variable-input > .code-input {
+    flex: 1 1 0;
+    min-height: 0;
+}
+
+.request-pane .body-editor > .variable-input {
+    display: flex;
+    flex-direction: column;
+}
+
+.request-pane .body-editor > .variable-input > .code-input {
+    resize: none;
+}
+
 .request-response-split > .workspace-scroll {
     grid-row: 3;
     display: flex;
